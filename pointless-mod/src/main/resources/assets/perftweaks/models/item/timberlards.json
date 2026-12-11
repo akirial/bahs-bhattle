@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "perftweaks:item/flame_skaters"
+    "layer0": "perftweaks:item/timberlards"
   }
 }

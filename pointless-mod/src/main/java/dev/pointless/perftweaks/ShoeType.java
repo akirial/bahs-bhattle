@@ -4,43 +4,46 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.world.item.Rarity;
 
 /**
- * Every pair of shoes in the mod. All designs are original: they are styled after kinds of men's shoes
- * (court sneakers, runners, oxfords, work boots, high-top basketball shoes...), with no real brand names or logos.
+ * Every pair of shoes in the mod. They are joke look-alikes of famous laced men's shoes: the names are one letter
+ * off on purpose and there are no real logos. Everyone starts in basic shoes; the hyped pairs only come from mobs.
  */
 public enum ShoeType {
-	// Starter pairs: pick one from the menu.
+	// Basic pairs: everyone picks one of these at the start.
 	CLEAN_KICKS("clean_kicks", Tier.STARTER, 1.0, 1.0),
-	ZOOMIES("zoomies", Tier.STARTER, 1.5, 0.7),
+	CHUNK_TAYLORS("chunk_taylors", Tier.STARTER, 1.3, 0.9),
+	VAMS("vams", Tier.STARTER, 1.0, 0.8),
 	BOARDROOM("boardroom", Tier.STARTER, 0.8, 1.3),
-	WORK_BOOTS("work_boots", Tier.STARTER, 0.5, 1.6),
-	SOCKS_AND_SANDALS("socks_and_sandals", Tier.STARTER, 1.2, 0.35),
-	LOAFERS("loafers", Tier.STARTER, 0.9, 0.9),
 	// Only from mobs.
-	FOAM_CLOGS("foam_clogs", Tier.UNCOMMON, 0.7, 0.8),
-	FUZZY_SLIPPERS("fuzzy_slippers", Tier.UNCOMMON, 0.6, 0.6),
-	FLAME_SKATERS("flame_skaters", Tier.RARE, 0.6, 0.8),
-	YEEHAWS("yeehaws", Tier.RARE, 0.3, 1.2),
-	CLOWN_SHOES("clown_shoes", Tier.EPIC, 3.0, 2.0),
-	SKY_DUNKERS("sky_dunkers", Tier.LEGENDARY, 0.5, 0.75);
+	AIR_FARCE("air_farce", Tier.UNCOMMON, 0.8, 0.9),
+	ABIDAS("abidas", Tier.UNCOMMON, 1.1, 0.8),
+	NEW_VALANCE("new_valance", Tier.UNCOMMON, 0.6, 0.8),
+	TIMBERLARDS("timberlards", Tier.RARE, 0.5, 1.6),
+	HAIR_MAX("hair_max", Tier.RARE, 1.5, 0.7),
+	YEETYS("yeetys", Tier.EPIC, 0.5, 0.75),
+	HONKERS("honkers", Tier.EPIC, 3.0, 2.0),
+	GEORDANS("geordans", Tier.LEGENDARY, 0.5, 0.75);
 
 	public enum Tier {
-		STARTER(Rarity.COMMON, ChatFormatting.WHITE, 0xFFD8D8D8, 40),
-		UNCOMMON(Rarity.UNCOMMON, ChatFormatting.GREEN, 0xFF55D66B, 26),
-		RARE(Rarity.RARE, ChatFormatting.AQUA, 0xFF4FB8FF, 14),
-		EPIC(Rarity.EPIC, ChatFormatting.LIGHT_PURPLE, 0xFFD45CFF, 6),
-		LEGENDARY(Rarity.EPIC, ChatFormatting.GOLD, 0xFFFFB627, 3);
+		STARTER(Rarity.COMMON, ChatFormatting.WHITE, 0xFFD8D8D8, 40, 100),
+		UNCOMMON(Rarity.UNCOMMON, ChatFormatting.GREEN, 0xFF55D66B, 26, 45),
+		RARE(Rarity.RARE, ChatFormatting.AQUA, 0xFF4FB8FF, 14, 22),
+		EPIC(Rarity.EPIC, ChatFormatting.LIGHT_PURPLE, 0xFFD45CFF, 6, 10),
+		LEGENDARY(Rarity.EPIC, ChatFormatting.GOLD, 0xFFFFB627, 3, 6);
 
 		public final Rarity rarity;
 		public final ChatFormatting color;
 		public final int argb;
 		/** Weight when a mob drops a random pair. */
 		public final int dropWeight;
+		/** Weight when a mob spawns wearing a pair (per pair, so one legendary pair is about 1 in 100 mobs). */
+		public final int wearWeight;
 
-		Tier(Rarity rarity, ChatFormatting color, int argb, int dropWeight) {
+		Tier(Rarity rarity, ChatFormatting color, int argb, int dropWeight, int wearWeight) {
 			this.rarity = rarity;
 			this.color = color;
 			this.argb = argb;
 			this.dropWeight = dropWeight;
+			this.wearWeight = wearWeight;
 		}
 
 		public String key() {
@@ -74,19 +77,19 @@ public enum ShoeType {
 		return "item.perftweaks." + id + ".trait";
 	}
 
-	/** Breath lasts this much longer (vented clogs). */
+	/** Breath lasts this much longer (breathable knit). */
 	public double breathMultiplier() {
-		return this == FOAM_CLOGS ? 1.25 : 1.0;
+		return this == YEETYS ? 1.25 : 1.0;
 	}
 
 	/** Extra jump height, as a fraction. */
 	public double jumpBonus() {
-		return this == SKY_DUNKERS ? 0.2 : 0.0;
+		return this == GEORDANS ? 0.2 : 0.0;
 	}
 
 	/** Extra walking speed, as a fraction. */
 	public double speedBonus() {
-		return this == ZOOMIES ? 0.08 : 0.0;
+		return this == HAIR_MAX ? 0.08 : 0.0;
 	}
 
 	public static ShoeType byOrdinal(int ordinal) {

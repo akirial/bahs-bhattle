@@ -9,7 +9,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 
 public class PerfTweaksClient implements ClientModInitializer {
 	@Override
@@ -25,10 +25,16 @@ public class PerfTweaksClient implements ClientModInitializer {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, PerfTweaks.id("suffocation"), LungHud::overlay);
 		HudElementRegistry.attachElementAfter(VanillaHudElements.FOOD_BAR, PerfTweaks.id("lungs"), LungHud::render);
 
+		// Shoes on players, and on every mob with two normal legs (only the ones wearing a pair show anything).
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
-			if (renderer instanceof AvatarRenderer<?> avatar) {
-				helper.register(new ShoeLayer(avatar));
+			if (ShoeLayer.fits(renderer.getModel())) {
+				helper.register(shoeLayer(renderer));
 			}
 		});
+	}
+
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	private static ShoeLayer shoeLayer(LivingEntityRenderer renderer) {
+		return new ShoeLayer(renderer);
 	}
 }

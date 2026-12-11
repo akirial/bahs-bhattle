@@ -10,15 +10,19 @@ A Fabric mod for Minecraft **26.4** with three pointless mechanics that stack up
    ingredients, then jump into the result in the middle to grow back. The 2x2 inventory grid shrinks you onto
    the block you are standing on.
 
-Plus **shoes**: a pick-your-shoes menu, 12 pairs drawn in 3D on every player, and mobs that drop rare pairs.
+Plus **shoes**: everyone starts in basic shoes and picks a pair from a menu. Every pair has real 3D laces:
+criss-cross up the front, a bow when tied, and two floppy strings that hang down and drag along the floor when
+they come undone. Zombies, skeletons, piglins and illagers walk around in random shoes too (some with their laces
+undone), and killing one drops the pair it had on. The hyped pairs are joke look-alikes of famous sneakers, with
+names one letter off and no real logos.
 
 | Pair | Where from | Quirk |
 | --- | --- | --- |
-| Clean Kicks, Zoomies, Boardroom Oxfords, Steel Stompers, Socks & Sandals, Tassel Loafers | Start menu | Each has its own untie and tie speed |
-| Foam Clogs, Googly Slippers | Mob drop (uncommon) | Clogs: breath lasts longer. Slippers: you only stumble |
-| Flame Skaters, Yeehaws | Mob drop (rare) | Yeehaws barely come loose |
-| Honkers (clown shoes) | Mob drop (epic) | Laces 3x worse, every trip honks |
-| Sky Dunkers (high-tops) | Mob drop (legendary), always from bosses | Jump 20% higher |
+| Clean Kicks, Chunk Taylors, Vams Old Skools, Boardroom Oxfords | Start menu (basic) | Each has its own untie and tie speed |
+| Air Farce 1s, Abidas Superstars, New Valance 990s | Mobs (uncommon) | Air Farce 1s get creased when you faceplant. New Valance: you only ever stumble |
+| Timberlards, Hair Max 97s | Mobs (rare) | Timberlards barely come loose. Hair Max: 8% faster |
+| Yeety Boost 350s, Honkers (clown shoes) | Mobs (epic) | Yeetys: breath lasts 25% longer. Honkers: laces 3x worse, every trip honks |
+| Air Geordan 1s | Mobs (legendary, about 1 mob in 100), always from bosses | Jump 20% higher |
 
 ## Install
 
@@ -38,7 +42,8 @@ so you can film.
 - `/pointless pause`: pause/unpause everything.
 - `/pointless untie [players]`: untie someone's laces right now.
 - `/pointless shoes [players]`: reopen the shoe menu.
-- `/pointless giveshoe <players> <pair>`: hand out a pair (e.g. `sky_dunkers`).
+- `/pointless giveshoe <players> <pair>`: hand out a pair (e.g. `geordans`).
+- `/pointless dressmob <mobs> <pair> [untied]`: put a pair on mobs, e.g. `/pointless dressmob @e[type=zombie,distance=..5] geordans` to film a zombie in the grails.
 - `/pointless awards`: the end-of-video awards ceremony (Professional Breather, Clumsiest Player, Tiny Chef...).
 - `/pointless resetstats`, `/pointless reload`.
 

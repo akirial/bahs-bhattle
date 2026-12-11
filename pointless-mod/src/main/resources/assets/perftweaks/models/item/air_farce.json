@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "perftweaks:item/yeehaws"
+    "layer0": "perftweaks:item/air_farce"
   }
 }

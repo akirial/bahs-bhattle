@@ -38,6 +38,7 @@ public class PerfTweaks implements ModInitializer {
 	public void onInitialize() {
 		Config.load();
 		Shoes.registerItems();
+		MobShoes.init();
 
 		PayloadTypeRegistry.serverboundPlay().register(Net.Breathe.TYPE, Net.Breathe.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(Net.TieKey.TYPE, Net.TieKey.CODEC);
@@ -110,6 +111,7 @@ public class PerfTweaks implements ModInitializer {
 		EntitySleepEvents.ALLOW_RESETTING_TIME.register(SleepSync::allowResettingTime);
 		UseBlockCallback.EVENT.register(TinyCrafting::onUseBlock);
 		ServerEntityEvents.ENTITY_LOAD.register(TinyCrafting::onEntityLoad);
+		ServerEntityEvents.ENTITY_LOAD.register(MobShoes::onEntityLoad);
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> PointlessCommand.register(dispatcher));
 
 		LOGGER.info("Performance Tweaks loaded");

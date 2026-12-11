@@ -66,8 +66,7 @@ public final class Shoelaces {
 			if (canTie) {
 				d.tieTicks++;
 				if (d.tieTicks % 12 == 1) {
-					boolean velcro = d.shoe == ShoeType.SOCKS_AND_SANDALS;
-					Util.soundNear(p.level(), p.position(), velcro ? SoundEvents.ARMOR_EQUIP_LEATHER : Util.holder(SoundEvents.LEAD_UNTIED),
+					Util.soundNear(p.level(), p.position(), Util.holder(SoundEvents.LEAD_UNTIED),
 							0.5f, 1.4f + rnd.nextFloat() * 0.3f, 8);
 				}
 				if (d.tieTicks >= tieTicks(d)) {
@@ -125,11 +124,11 @@ public final class Shoelaces {
 	}
 
 	private static byte chooseTrip(ServerPlayer p, PlayerData d, RandomSource rnd) {
-		if (d.shoe == ShoeType.FUZZY_SLIPPERS) {
-			return STUMBLE; // too soft to really fall over
+		if (d.shoe == ShoeType.NEW_VALANCE) {
+			return STUMBLE; // orthopedic support: dads never fully fall over
 		}
 		int roll = rnd.nextInt(100);
-		int faceplant = d.shoe == ShoeType.CLOWN_SHOES ? 45 : 20;
+		int faceplant = d.shoe == ShoeType.HONKERS ? 45 : 20;
 		if (roll < faceplant) {
 			return FACEPLANT;
 		}
@@ -148,7 +147,7 @@ public final class Shoelaces {
 		d.tripCountdown = nextTripTicks(rnd, Config.get());
 		d.addStat("trips", 1);
 
-		if (d.shoe == ShoeType.CLOWN_SHOES) {
+		if (d.shoe == ShoeType.HONKERS) {
 			Util.soundNear(p.level(), p.position(), SoundEvents.NOTE_BLOCK_DIDGERIDOO, 1.2f, 1.4f, 16);
 		}
 
@@ -180,7 +179,8 @@ public final class Shoelaces {
 				Util.soundNear(p.level(), p.position(), SoundEvents.PLAYER_BIG_FALL, 1f, 0.9f, 16);
 				Util.soundNear(p.level(), p.position(), SoundEvents.PLAYER_HURT, 0.7f, 1.3f, 16);
 				Visuals.faceplantDust(p);
-				Util.actionBar(p, Component.translatable("perftweaks.laces.faceplant").withStyle(ChatFormatting.RED));
+				Util.actionBar(p, Component.translatable(d.shoe == ShoeType.AIR_FARCE ? "perftweaks.laces.creased" : "perftweaks.laces.faceplant")
+						.withStyle(ChatFormatting.RED));
 				d.addStat("faceplants", 1);
 			}
 			default -> {

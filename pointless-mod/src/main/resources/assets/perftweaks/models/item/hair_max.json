@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "perftweaks:item/clown_shoes"
+    "layer0": "perftweaks:item/hair_max"
   }
 }

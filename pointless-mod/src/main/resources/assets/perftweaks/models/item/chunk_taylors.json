@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "perftweaks:item/socks_and_sandals"
+    "layer0": "perftweaks:item/chunk_taylors"
   }
 }

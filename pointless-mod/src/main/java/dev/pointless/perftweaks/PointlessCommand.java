@@ -1,7 +1,6 @@
 package dev.pointless.perftweaks;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -9,9 +8,12 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.world.entity.Entity;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.sounds.SoundEvents;
 
@@ -24,14 +26,9 @@ public final class PointlessCommand {
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("pointless")
-				.requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+				.requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
 				.executes(PointlessCommand::status)
-				.then(Commands.literal("stage")
-						.then(Commands.argument("stage", IntegerArgumentType.integer(0, 3))
-								.executes(ctx -> {
-									setStage(ctx.getSource().getServer(), IntegerArgumentType.getInteger(ctx, "stage"));
-									return status(ctx);
-								})))
+				.then(stageArgs())
 				.then(Commands.literal("pause")
 						.executes(ctx -> {
 							ModState.paused = !ModState.paused;
@@ -61,10 +58,23 @@ public final class PointlessCommand {
 						.then(Commands.argument("targets", EntityArgument.players())
 								.executes(ctx -> openShoes(ctx, EntityArgument.getPlayers(ctx, "targets")))))
 				.then(Commands.literal("giveshoe").then(giveShoeArgs()))
+				.then(Commands.literal("dressmob").then(dressMobArgs()))
 				.then(Commands.literal("untie")
 						.executes(ctx -> untie(ctx, java.util.List.of(ctx.getSource().getPlayerOrException())))
 						.then(Commands.argument("targets", EntityArgument.players())
 								.executes(ctx -> untie(ctx, EntityArgument.getPlayers(ctx, "targets"))))));
+	}
+
+	private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> stageArgs() {
+		var stage = Commands.literal("stage");
+		for (int i = 0; i <= 3; i++) {
+			int n = i;
+			stage.then(Commands.literal(String.valueOf(n)).executes(ctx -> {
+				setStage(ctx.getSource().getServer(), n);
+				return status(ctx);
+			}));
+		}
+		return stage;
 	}
 
 	private static int status(CommandContext<CommandSourceStack> ctx) {
@@ -123,6 +133,30 @@ public final class PointlessCommand {
 			Util.give(p, Shoes.stack(type));
 		}
 		return targets.size();
+	}
+
+	private static RequiredArgumentBuilder<CommandSourceStack, ?> dressMobArgs() {
+		RequiredArgumentBuilder<CommandSourceStack, ?> targets = Commands.argument("targets", EntityArgument.entities());
+		for (ShoeType type : ShoeType.values()) {
+			targets.then(Commands.literal(type.id).executes(ctx -> dressMob(ctx, type, false))
+					.then(Commands.literal("untied").executes(ctx -> dressMob(ctx, type, true))));
+		}
+		return targets;
+	}
+
+	/** Puts a chosen pair on zombies, skeletons, piglins or illagers, e.g. to film one in the legendary pair. */
+	private static int dressMob(CommandContext<CommandSourceStack> ctx, ShoeType type, boolean untied) throws CommandSyntaxException {
+		int count = 0;
+		for (Entity e : EntityArgument.getEntities(ctx, "targets")) {
+			if (MobShoes.canWear(e)) {
+				((AttachmentTarget) e).setAttached(MobShoes.WORN, type.ordinal() | (untied ? MobShoes.UNTIED : 0));
+				count++;
+			}
+		}
+		int n = count;
+		Component name = Component.translatable(type.nameKey()).withStyle(type.tier.color);
+		ctx.getSource().sendSuccess(() -> Component.translatable("perftweaks.command.dressmob", name, n), true);
+		return n;
 	}
 
 	private static int untie(CommandContext<CommandSourceStack> ctx, Collection<ServerPlayer> targets) {

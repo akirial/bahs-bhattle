@@ -161,9 +161,14 @@ public class ShoePickerScreen extends Screen {
 		pose.popMatrix();
 
 		Component name = Component.translatable(type.nameKey());
-		String text = font.plainSubstrByWidth(name.getString(), cardW - 4);
 		int color = unlocked ? 0xFFFFFFFF : 0xFF8A8A8A;
-		g.centeredText(font, Component.literal(text), x + cardW / 2, y + cardH - 11, color);
+		// Long names shrink to fit the card instead of getting cut off.
+		float fit = Math.min(1f, (cardW - 6) / (float) Math.max(1, font.width(name)));
+		pose.pushMatrix();
+		pose.translate(x + cardW / 2f, y + cardH - 11 + (1f - fit) * 4f);
+		pose.scale(fit, fit);
+		g.centeredText(font, name, 0, 0, color);
+		pose.popMatrix();
 
 		if (!unlocked) {
 			// Locked: dark glass and a padlock.

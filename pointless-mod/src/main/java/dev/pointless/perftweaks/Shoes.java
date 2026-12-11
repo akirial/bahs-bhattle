@@ -20,10 +20,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
-import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
-import net.minecraft.world.entity.monster.zombie.Zombie;
-import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -149,22 +145,24 @@ public final class Shoes {
 	// ---- Mob drops ----
 
 	public static void onMobDeath(LivingEntity entity, DamageSource source) {
-		if (!(entity instanceof Mob) || !ModState.active(1)) {
+		if (!(entity instanceof Mob)) {
 			return;
 		}
-		if (!(source.getEntity() instanceof ServerPlayer killer) || ModState.exempt(killer)) {
+		ShoeType worn = MobShoes.strip(entity);
+		if (!ModState.active(1) || !(source.getEntity() instanceof ServerPlayer killer) || ModState.exempt(killer)) {
 			return;
 		}
 		Config c = Config.get();
 		RandomSource rnd = entity.getRandom();
-		boolean boss = entity instanceof WitherBoss || entity instanceof EnderDragon;
-		boolean humanoid = entity instanceof Zombie || entity instanceof AbstractSkeleton || entity instanceof Raider || entity instanceof AbstractPiglin;
-		double chance = boss ? 1.0 : humanoid ? c.humanoidMobShoeDropChance : c.mobShoeDropChance;
-		if (rnd.nextDouble() >= chance) {
-			return;
+		if (entity instanceof WitherBoss || entity instanceof EnderDragon) {
+			dropPair(killer, entity, ShoeType.GEORDANS);
+		} else if (worn != null) {
+			if (rnd.nextDouble() < c.wornShoeDropChance) {
+				dropPair(killer, entity, worn);
+			}
+		} else if (!MobShoes.canWear(entity) && rnd.nextDouble() < c.mobShoeDropChance) {
+			dropPair(killer, entity, roll(rnd));
 		}
-		ShoeType type = boss ? ShoeType.SKY_DUNKERS : roll(rnd);
-		dropPair(killer, entity, type);
 	}
 
 	public static ShoeType roll(RandomSource rnd) {

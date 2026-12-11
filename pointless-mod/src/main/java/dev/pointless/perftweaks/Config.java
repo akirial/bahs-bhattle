@@ -40,8 +40,15 @@ public final class Config {
 	// Shoes
 	/** The shoe menu opens when this stage starts, and for anyone joining at or after it. 0 = as soon as someone joins. */
 	public int shoePickerStage = 1;
-	public double mobShoeDropChance = 0.05;
-	public double humanoidMobShoeDropChance = 0.12;
+	/** Zombies, skeletons, piglins and illagers spawn wearing random shoes you can see. */
+	public boolean mobsWearShoes = true;
+	public double mobShoeWearChance = 0.85;
+	/** Some of them have their laces undone too. */
+	public double mobUntiedChance = 0.3;
+	/** Chance a mob drops the pair it was wearing when a player kills it. */
+	public double wornShoeDropChance = 1.0;
+	/** Chance any other mob drops a random pair. */
+	public double mobShoeDropChance = 0.03;
 
 	// General
 	public boolean stageTitleCards = true;
