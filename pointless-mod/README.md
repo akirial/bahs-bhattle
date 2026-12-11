@@ -13,8 +13,9 @@ A Fabric mod for Minecraft **26.4** with three pointless mechanics that stack up
    of the nine squares drawn on the table to put one item there: a block becomes a solid mini block that fits exactly
    in that square (one plank = one mini plank block), and anything else (sticks, ingots) lies flat in it. Click the
    side of a mini block to build next to it, the way normal building works; build in your own square and you get
-   lifted on top. Left-click a square to break it and get the item back. When the build matches a recipe the result
-   floats over the middle: jump into it to grow back with it. The 2x2 grid in your inventory still works normally
+   lifted on top. Left-click a square to break it and get the item back. Whatever your build makes right now floats
+   in the sky over the table as a big spinning hologram with its name above it, and changes as you build (stone
+   shovel, then hoe, then pickaxe...). Stand in the middle square (it sparkles) and jump to grab it and grow back. The 2x2 grid in your inventory still works normally
    (set `tinyCraftingInInventory` to shrink you onto the block you stand on there too).
 
 Plus **shoes**: everyone starts in basic shoes and picks a pair from a menu. Every pair has real 3D laces:

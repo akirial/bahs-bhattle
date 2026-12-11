@@ -7,6 +7,7 @@ import com.mojang.math.Transformation;
 import dev.pointless.perftweaks.mixin.BlockDisplayAccessor;
 import dev.pointless.perftweaks.mixin.DisplayAccessor;
 import dev.pointless.perftweaks.mixin.ItemDisplayAccessor;
+import dev.pointless.perftweaks.mixin.TextDisplayAccessor;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -17,6 +18,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Brightness;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
@@ -25,7 +27,6 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.BlockItem;
@@ -94,7 +95,10 @@ public final class TinyCrafting {
 		final Entity[] displays;
 		final Set<UUID> tiny = new HashSet<>();
 		ItemStack result = ItemStack.EMPTY;
-		ItemEntity resultDisplay;
+		/** The result, floating up in the sky over the table, and its name above it. */
+		Display.ItemDisplay resultDisplay;
+		Display.TextDisplay resultLabel;
+		int skyTicks;
 		CraftingInput matchedInput;
 		RecipeHolder<CraftingRecipe> match;
 
@@ -167,8 +171,20 @@ public final class TinyCrafting {
 			return h;
 		}
 
+		/** Height of the floating result: high enough to be in a tiny player's sky, low enough to see while building. */
 		double resultY() {
-			return top + Math.max(0.2, centreHeight() + 0.1);
+			return top + SKY_HEIGHT;
+		}
+
+		void removeResult() {
+			if (resultDisplay != null) {
+				resultDisplay.discard();
+				resultDisplay = null;
+			}
+			if (resultLabel != null) {
+				resultLabel.discard();
+				resultLabel = null;
+			}
 		}
 
 		void sync() {
@@ -209,10 +225,6 @@ public final class TinyCrafting {
 				liftOutOf(i);
 			}
 			updateMatch();
-			if (resultDisplay != null) {
-				Vec3 c = center();
-				resultDisplay.setPos(c.x, resultY(), c.z);
-			}
 			sync();
 		}
 
@@ -266,13 +278,10 @@ public final class TinyCrafting {
 			boolean changed = !ItemStack.matches(newResult, result);
 			result = newResult;
 			if (changed) {
-				if (resultDisplay != null) {
-					resultDisplay.discard();
-					resultDisplay = null;
-				}
+				removeResult();
 				if (!result.isEmpty()) {
 					Vec3 c = center();
-					resultDisplay = display(level, c.x, resultY(), c.z, result, true);
+					showResult(this, result);
 					// Small specks: the people watching this are 1/16 size, so end rods would fill their screen.
 					level.sendParticles(new DustParticleOptions(0xFFE680, 0.3f), c.x, resultY(), c.z, 14, 0.08, 0.06, 0.08, 0);
 					Util.soundNear(level, c, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 1.6f, 16);
@@ -308,10 +317,7 @@ public final class TinyCrafting {
 					displays[i] = null;
 				}
 			}
-			if (resultDisplay != null) {
-				resultDisplay.discard();
-				resultDisplay = null;
-			}
+			removeResult();
 			result = ItemStack.EMPTY;
 			match = null;
 			sync();
@@ -444,18 +450,90 @@ public final class TinyCrafting {
 		}
 	}
 
-	private static ItemEntity display(ServerLevel level, double x, double y, double z, ItemStack stack, boolean glow) {
-		ItemEntity e = new ItemEntity(level, x, y, z, stack.copyWithCount(1));
-		e.setNeverPickUp();
-		e.setUnlimitedLifetime();
-		e.setNoGravity(true);
-		e.setDeltaMovement(Vec3.ZERO);
-		e.addTag(DISPLAY_TAG);
-		if (glow) {
-			e.setGlowingTag(true);
+	// ---- The result, floating in the sky ----
+
+	private static final double SKY_HEIGHT = 0.32;
+	private static final float SKY_SIZE = 0.24f;
+	private static final double LABEL_HEIGHT = 0.52;
+	private static final float LABEL_SIZE = 0.2f;
+	/** Ticks for the floating result to turn a third of the way round. */
+	private static final int SPIN_TICKS = 20;
+
+	/** A big glowing copy of what you are about to craft, up over the table, with its name above it. */
+	private static void showResult(Grid g, ItemStack result) {
+		Vec3 c = g.center();
+		Display.ItemDisplay item = new Display.ItemDisplay(EntityTypes.ITEM_DISPLAY, g.level);
+		((ItemDisplayAccessor) item).perftweaks$setItemStack(result.copyWithCount(1));
+		((ItemDisplayAccessor) item).perftweaks$setItemTransform(ItemDisplayContext.NONE);
+		DisplayAccessor itemAccess = (DisplayAccessor) item;
+		itemAccess.perftweaks$setBrightness(Brightness.FULL_BRIGHT);
+		itemAccess.perftweaks$setTransformation(skyTransform(0, 0.15f));
+		item.setPos(c.x, g.top + SKY_HEIGHT, c.z);
+		item.setGlowingTag(true);
+		item.addTag(DISPLAY_TAG);
+		spawn(g.level, item);
+
+		Display.TextDisplay label = new Display.TextDisplay(EntityTypes.TEXT_DISPLAY, g.level);
+		((TextDisplayAccessor) label).perftweaks$setText(result.getHoverName().copy().withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+		((TextDisplayAccessor) label).perftweaks$setBackgroundColor(0x60000000);
+		DisplayAccessor labelAccess = (DisplayAccessor) label;
+		labelAccess.perftweaks$setBillboard(Display.BillboardConstraints.CENTER);
+		labelAccess.perftweaks$setBrightness(Brightness.FULL_BRIGHT);
+		labelAccess.perftweaks$setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(LABEL_SIZE), new Quaternionf()));
+		label.setPos(c.x, g.top + LABEL_HEIGHT, c.z);
+		label.addTag(DISPLAY_TAG);
+		spawn(g.level, label);
+
+		g.resultDisplay = item;
+		g.resultLabel = label;
+		g.skyTicks = 0;
+		// Pop in (a tick later, so the game has already been told about the small version).
+		ModState.schedule(1, () -> resize(item, skyTransform(0, 1f), 4));
+	}
+
+	private static Transformation skyTransform(int turn, float grow) {
+		float angle = (float) (turn * 2 * Math.PI / 3);
+		float bob = turn % 2 == 0 ? 0.012f : -0.012f;
+		float s = SKY_SIZE * grow;
+		return new Transformation(new Vector3f(0, bob, 0), new Quaternionf().rotationY(angle), new Vector3f(s, s, s), new Quaternionf());
+	}
+
+	/**
+	 * Keeps the floating result turning and bobbing. A ring of sparkles marks the middle square where you jump to get
+	 * it, and people watching full-size also see a beam from it up to the result (tiny players would get it in the face).
+	 */
+	private static void animateResult(Grid g) {
+		if (g.resultDisplay == null || g.resultDisplay.isRemoved()) {
+			return;
 		}
-		spawn(level, e);
-		return e;
+		g.skyTicks++;
+		if (g.skyTicks % SPIN_TICKS == 5) {
+			resize(g.resultDisplay, skyTransform(g.skyTicks / SPIN_TICKS + 1, 1f), SPIN_TICKS);
+		}
+		if (g.skyTicks % 4 != 0) {
+			return;
+		}
+		Vec3 c = g.center();
+		DustParticleOptions gold = new DustParticleOptions(0xFFE680, 0.25f);
+		double half = g.table ? g.cell() / 2 + 0.012 : 0.1;
+		for (int i = 0; i < 3; i++) {
+			// A random point on the edge of the middle square.
+			double along = (g.level.getRandom().nextDouble() * 2 - 1) * half;
+			int side = g.level.getRandom().nextInt(4);
+			double x = side < 2 ? along : (side == 2 ? -half : half);
+			double z = side < 2 ? (side == 0 ? -half : half) : along;
+			g.level.sendParticles(gold, c.x + x, g.top + 0.006, c.z + z, 1, 0, 0, 0, 0);
+		}
+		double bottom = g.top + SKY_HEIGHT - SKY_SIZE / 2;
+		for (ServerPlayer viewer : g.level.players()) {
+			if (g.tiny.contains(viewer.getUUID()) || viewer.distanceToSqr(c) > 32 * 32) {
+				continue;
+			}
+			for (int i = 0; i < 3; i++) {
+				double y = g.top + 0.01 + g.level.getRandom().nextDouble() * (bottom - g.top - 0.01);
+				g.level.sendParticles(viewer, gold, false, false, c.x, y, c.z, 1, 0.004, 0, 0.004, 0);
+			}
+		}
 	}
 
 	// ---- Entering ----
@@ -862,6 +940,7 @@ public final class TinyCrafting {
 	public static void tickGrids() {
 		for (Iterator<Grid> it = GRIDS.values().iterator(); it.hasNext(); ) {
 			Grid g = it.next();
+			animateResult(g);
 			BlockState state = g.level.getBlockState(g.pos);
 			boolean gone = g.table ? !state.is(Blocks.CRAFTING_TABLE) : state.getCollisionShape(g.level, g.pos).isEmpty();
 			if (!gone) {
@@ -892,7 +971,7 @@ public final class TinyCrafting {
 						return;
 					}
 				}
-				if (g.resultDisplay == entity) {
+				if (g.resultDisplay == entity || g.resultLabel == entity) {
 					return;
 				}
 			}
