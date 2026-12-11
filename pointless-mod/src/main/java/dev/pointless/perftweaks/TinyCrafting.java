@@ -3,6 +3,7 @@ package dev.pointless.perftweaks;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -178,7 +179,8 @@ public final class TinyCrafting {
 				if (!result.isEmpty()) {
 					Vec3 c = center();
 					resultDisplay = display(level, c.x, top + 0.3, c.z, result, true);
-					level.sendParticles(ParticleTypes.END_ROD, c.x, top + 0.35, c.z, 12, 0.15, 0.1, 0.15, 0.01);
+					// Small specks: the people watching this are 1/16 size, so end rods would fill their screen.
+					level.sendParticles(new DustParticleOptions(0xFFE680, 0.3f), c.x, top + 0.3, c.z, 14, 0.08, 0.06, 0.08, 0);
 					Util.soundNear(level, c, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 1.6f, 16);
 					for (UUID u : tiny) {
 						ServerPlayer p = level.getServer().getPlayerList().getPlayer(u);
@@ -221,6 +223,8 @@ public final class TinyCrafting {
 		}
 	}
 
+	private static boolean spawningDisplay;
+
 	private static ItemEntity display(ServerLevel level, double x, double y, double z, ItemStack stack, boolean glow) {
 		ItemEntity e = new ItemEntity(level, x, y, z, stack.copyWithCount(1));
 		e.setNeverPickUp();
@@ -231,7 +235,13 @@ public final class TinyCrafting {
 		if (glow) {
 			e.setGlowingTag(true);
 		}
-		level.addFreshEntity(e);
+		// ENTITY_LOAD fires inside addFreshEntity, before the grid has stored this entity: don't let it count as a leftover.
+		spawningDisplay = true;
+		try {
+			level.addFreshEntity(e);
+		} finally {
+			spawningDisplay = false;
+		}
 		return e;
 	}
 
@@ -565,9 +575,11 @@ public final class TinyCrafting {
 		Util.soundNear(g.level, c, SoundEvents.PLAYER_LEVELUP, 1f, 1.5f, 16);
 		d.addStat("crafts", 1);
 		if (grow(p, d, Exit.STEP_OFF)) {
+			// Read the name first: giving the stack empties it, and an empty stack is called "Air".
+			Component name = result.getHoverName();
 			Util.give(p, result);
 			remainders.forEach(r -> Util.give(p, r));
-			Util.title(p, Component.empty(), Component.translatable("perftweaks.tiny.crafted", result.getHoverName()).withStyle(ChatFormatting.GREEN), 5, 40, 10);
+			Util.title(p, Component.empty(), Component.translatable("perftweaks.tiny.crafted", name).withStyle(ChatFormatting.GREEN), 5, 40, 10);
 		} else {
 			Util.dropAt(g.level, c.add(0, 0.2, 0), result);
 			remainders.forEach(r -> Util.dropAt(g.level, c.add(0, 0.2, 0), r));
@@ -600,7 +612,7 @@ public final class TinyCrafting {
 
 	/** Display items left over from a crash or restart: remove them. Their items were already dropped. */
 	public static void onEntityLoad(Entity entity, ServerLevel level) {
-		if (entity instanceof ItemEntity && entity.entityTags().contains(DISPLAY_TAG)) {
+		if (!spawningDisplay && entity instanceof ItemEntity && entity.entityTags().contains(DISPLAY_TAG)) {
 			for (Grid g : GRIDS.values()) {
 				for (ItemEntity e : g.displays) {
 					if (e == entity) {

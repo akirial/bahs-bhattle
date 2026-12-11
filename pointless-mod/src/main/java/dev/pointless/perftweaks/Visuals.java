@@ -45,13 +45,13 @@ public final class Visuals {
 		Vec3 look = p.getLookAngle();
 		float s = p.getScale();
 		Vec3 mouth = p.getEyePosition().add(look.scale(0.35 * s)).add(0, -0.12 * s, 0);
-		for (int i = 0; i < 5; i++) {
+		for (int i = 0; i < 4; i++) {
 			double spread = 0.02;
 			double vx = look.x * 0.12 + (level.getRandom().nextDouble() - 0.5) * spread;
 			double vy = look.y * 0.12 + 0.01 + (level.getRandom().nextDouble() - 0.5) * spread;
 			double vz = look.z * 0.12 + (level.getRandom().nextDouble() - 0.5) * spread;
-			// count 0 = the dx/dy/dz values are the particle's velocity
-			level.sendParticles(ParticleTypes.CLOUD, mouth.x, mouth.y, mouth.z, 0, vx * s, vy * s, vz * s, 1.0);
+			// count 0 = the dx/dy/dz values are the particle's velocity. POOF, not CLOUD: clouds sink to the nearest player's feet.
+			level.sendParticles(ParticleTypes.POOF, mouth.x, mouth.y, mouth.z, 0, vx * s, vy * s, vz * s, 1.0);
 		}
 	}
 
