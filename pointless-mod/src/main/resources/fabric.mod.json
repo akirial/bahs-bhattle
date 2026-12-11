@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "perftweaks",
+	"version": "${version}",
+	"name": "Performance Tweaks",
+	"description": "Small client and server optimisations.",
+	"authors": [],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.pointless.perftweaks.PerfTweaks"],
+		"client": ["dev.pointless.perftweaks.client.PerfTweaksClient"]
+	},
+	"mixins": [
+		"perftweaks.mixins.json",
+		{
+			"config": "perftweaks.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
