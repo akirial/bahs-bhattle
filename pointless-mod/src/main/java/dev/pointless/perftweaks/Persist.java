@@ -14,7 +14,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
 
-/** Saves the stage, everyone's shoes and the stats into the world folder (perftweaks.json). */
+/** Saves the stage, the run clock, everyone's shoes and the stats into the world folder (perftweaks.json). */
 public final class Persist {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static boolean dirty;
@@ -40,6 +40,10 @@ public final class Persist {
 			JsonObject root = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
 			ModState.stage = root.has("stage") ? root.get("stage").getAsInt() : 0;
 			ModState.paused = root.has("paused") && root.get("paused").getAsBoolean();
+			StageClock.running = root.has("clockRunning") && root.get("clockRunning").getAsBoolean();
+			StageClock.ticks = root.has("clockTicks") ? root.get("clockTicks").getAsLong() : 0;
+			StageClock.everStarted = root.has("clockStarted") ? root.get("clockStarted").getAsBoolean()
+					: StageClock.running || StageClock.ticks > 0 || ModState.stage != 0;
 			JsonObject players = root.has("players") ? root.getAsJsonObject("players") : new JsonObject();
 			for (Map.Entry<String, JsonElement> e : players.entrySet()) {
 				UUID uuid;
@@ -79,6 +83,9 @@ public final class Persist {
 		JsonObject root = new JsonObject();
 		root.addProperty("stage", ModState.stage);
 		root.addProperty("paused", ModState.paused);
+		root.addProperty("clockRunning", StageClock.running);
+		root.addProperty("clockTicks", StageClock.ticks);
+		root.addProperty("clockStarted", StageClock.everStarted);
 		JsonObject players = new JsonObject();
 		for (Map.Entry<UUID, PlayerData> e : ModState.allEntries()) {
 			PlayerData d = e.getValue();

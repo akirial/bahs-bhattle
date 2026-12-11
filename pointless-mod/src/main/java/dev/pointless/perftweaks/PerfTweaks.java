@@ -65,6 +65,7 @@ public class PerfTweaks implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			TinyCrafting.shutdown();
 			Persist.save(server);
+			StageClock.reset();
 			ModState.reset();
 			ModState.server = null;
 		});
@@ -80,6 +81,7 @@ public class PerfTweaks implements ModInitializer {
 			sendState(p);
 			ModState.schedule(40, () -> {
 				if (!p.isRemoved()) {
+					StageClock.maybeAutoStart(server, p);
 					Shoes.maybeOpenPicker(p);
 				}
 			});
@@ -87,6 +89,7 @@ public class PerfTweaks implements ModInitializer {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			ServerPlayer p = handler.player;
 			TinyCrafting.leave(p);
+			StageClock.onLeave(p);
 			PlayerData d = ModState.data(p);
 			if (d.fainted) {
 				Breathing.wakeUp(p, d);
@@ -191,6 +194,7 @@ public class PerfTweaks implements ModInitializer {
 		}
 		SleepSync.tick(server, now);
 		TinyCrafting.tickGrids();
+		StageClock.tick(server, players);
 		Persist.autosave(server, now);
 	}
 }

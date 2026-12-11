@@ -53,6 +53,21 @@ public final class Config {
 	/** Chance any other mob drops a random pair. */
 	public double mobShoeDropChance = 0.03;
 
+	// The run clock (/pointless start): breathing starts straight away, then these switch on by themselves.
+	/** Minutes of play after /pointless start before shoelaces switch on. */
+	public double lacesAfterMinutes = 10;
+	/** Minutes of play after /pointless start before tiny crafting switches on. */
+	public double tinyCraftingAfterMinutes = 20;
+	/** A boss bar counting down to the next mod. */
+	public boolean countdownBar = true;
+	/** The countdown says what is coming next. Off: it just says something is coming. */
+	public boolean countdownNamesNextMod = false;
+	/**
+	 * Start the run by itself the first time someone joins a new world in survival, no commands needed
+	 * (singleplayer without cheats, or handing the mod to a friend to host). Off: the host types /pointless start.
+	 */
+	public boolean autoStart = false;
+
 	// General
 	public boolean stageTitleCards = true;
 

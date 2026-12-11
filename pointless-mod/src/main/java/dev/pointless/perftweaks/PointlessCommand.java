@@ -29,6 +29,27 @@ public final class PointlessCommand {
 				.requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
 				.executes(PointlessCommand::status)
 				.then(stageArgs())
+				.then(Commands.literal("start")
+						.executes(ctx -> {
+							StageClock.start(ctx.getSource().getServer());
+							Config c = Config.get();
+							ctx.getSource().sendSuccess(() -> Component.translatable("perftweaks.cmd.started",
+									fmtMinutes(c.lacesAfterMinutes), fmtMinutes(Math.max(c.lacesAfterMinutes, c.tinyCraftingAfterMinutes)))
+									.withStyle(ChatFormatting.AQUA), true);
+							return 1;
+						}))
+				.then(Commands.literal("skip")
+						.executes(ctx -> {
+							int next = Math.min(ModState.stage + 1, StageClock.LAST_STAGE);
+							setStage(ctx.getSource().getServer(), next);
+							StageClock.jumpTo(next);
+							return status(ctx);
+						}))
+				.then(Commands.literal("stopclock")
+						.executes(ctx -> {
+							StageClock.stop();
+							return status(ctx);
+						}))
 				.then(Commands.literal("pause")
 						.executes(ctx -> {
 							ModState.paused = !ModState.paused;
@@ -71,6 +92,7 @@ public final class PointlessCommand {
 			int n = i;
 			stage.then(Commands.literal(String.valueOf(n)).executes(ctx -> {
 				setStage(ctx.getSource().getServer(), n);
+				StageClock.jumpTo(n);
 				return status(ctx);
 			}));
 		}
@@ -80,7 +102,20 @@ public final class PointlessCommand {
 	private static int status(CommandContext<CommandSourceStack> ctx) {
 		ctx.getSource().sendSuccess(() -> Component.translatable("perftweaks.cmd.status", ModState.stage,
 				Component.translatable(ModState.paused ? "perftweaks.cmd.paused" : "perftweaks.cmd.running")).withStyle(ChatFormatting.AQUA), false);
+		if (StageClock.running) {
+			long next = StageClock.untilNext();
+			ctx.getSource().sendSuccess(() -> (next < 0
+					? Component.translatable("perftweaks.cmd.clock_done", StageClock.format(StageClock.ticks))
+					: Component.translatable("perftweaks.cmd.clock", StageClock.format(StageClock.ticks), ModState.stage + 1, StageClock.format(next)))
+					.withStyle(ChatFormatting.GRAY), false);
+		} else {
+			ctx.getSource().sendSuccess(() -> Component.translatable("perftweaks.cmd.clock_off").withStyle(ChatFormatting.GRAY), false);
+		}
 		return ModState.stage;
+	}
+
+	private static String fmtMinutes(double m) {
+		return m == Math.rint(m) ? String.valueOf((long) m) : String.valueOf(m);
 	}
 
 	public static void setStage(MinecraftServer server, int stage) {

@@ -40,8 +40,26 @@ It shows up in the mod list as "Performance Tweaks: Small client and server opti
 
 ## Filming: the host's controls
 
-Nothing happens until you start it. You need to be an operator. Players in creative or spectator are left alone,
+Nothing happens until you start it (unless `autoStart` is on). The commands need an operator. Players in creative or spectator are left alone,
 so you can film.
+
+### The run clock ("beat Minecraft, but...")
+
+- `/pointless start`: starts the run. Breathing switches on now, shoelaces after 10 minutes of play, tiny crafting
+  after 20. A boss bar counts down to "Something new in 4:12" without saying what (it turns red for the last 30
+  seconds and ticks for the last 5).
+- The clock only counts while someone is playing in survival and nothing is paused, so it stops when everyone logs
+  off between filming days. It is saved with the world.
+- `/pointless skip`: switch the next mod on right now (for a perfect moment). The countdown carries on from there.
+- `/pointless stopclock`: stop the timer. Stages then only change with `/pointless stage`.
+- `/pointless` on its own shows the stage, how long has been played, and when the next mod arrives.
+
+In `config/perftweaks.json`: `lacesAfterMinutes`, `tinyCraftingAfterMinutes`, `countdownBar` (show the bar),
+`countdownNamesNextMod` (the bar says which mod is next), and `autoStart`. With `autoStart` on, the run starts by
+itself the first time someone joins the world in survival, so no commands are needed (singleplayer without cheats,
+or a friend hosting).
+
+### By hand
 
 - `/pointless stage 1`: breathing starts, and the shoe menu opens for everyone.
 - `/pointless stage 2`: shoelaces.
