@@ -13,6 +13,8 @@ public final class ClientVisuals {
 		public float lung = 1f;
 		public int shoe = -1;
 		public long breathNanos = Long.MIN_VALUE / 2;
+		/** How big the last breath was (see BreathShape). */
+		public float breathSize = 1f;
 		public long snapNanos = Long.MIN_VALUE / 2;
 
 		public boolean has(int flag) {
@@ -45,6 +47,7 @@ public final class ClientVisuals {
 		look.shoe = v.shoe();
 		if (v.event() == Net.Visual.EVENT_BREATH) {
 			look.breathNanos = System.nanoTime();
+			look.breathSize = v.size() > 0f ? v.size() : 1f;
 		} else if (v.event() == Net.Visual.EVENT_SNAP) {
 			look.snapNanos = System.nanoTime();
 		}

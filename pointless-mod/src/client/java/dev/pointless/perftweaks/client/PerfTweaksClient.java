@@ -9,6 +9,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 
 public class PerfTweaksClient implements ClientModInitializer {
@@ -24,6 +26,12 @@ public class PerfTweaksClient implements ClientModInitializer {
 
 		HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, PerfTweaks.id("suffocation"), LungHud::overlay);
 		HudElementRegistry.attachElementAfter(VanillaHudElements.FOOD_BAR, PerfTweaks.id("lungs"), LungHud::render);
+		// E opens the inventory, so breath words often have to go on top of it.
+		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+			if (screen instanceof AbstractContainerScreen<?>) {
+				ScreenEvents.afterExtract(screen).register((s, g) -> LungHud.drawBreathWords(g, true));
+			}
+		});
 
 		// Shoes on players, and on every mob with two normal legs (only the ones wearing a pair show anything).
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {

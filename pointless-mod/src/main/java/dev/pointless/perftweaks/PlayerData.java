@@ -51,6 +51,9 @@ public final class PlayerData {
 	// Shoe picker
 	public boolean pickerOpen;
 
+	/** The pause menu, chat or settings is open (not an inventory): breathing waits. */
+	public boolean menuOpen;
+
 	public void addStat(String stat, int amount) {
 		stats.merge(stat, amount, Integer::sum);
 	}

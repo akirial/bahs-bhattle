@@ -20,6 +20,8 @@ public final class Config {
 	public double passOutSeconds = 5;
 	public int hyperventilationBreaths = 4;
 	public double hyperventilationWindowSeconds = 3;
+	/** Chance that a breath is a huge one: you blow up like a balloon and spin round on the spot letting it out. */
+	public double megaBreathChance = 0.05;
 	public boolean evilEKey = true;
 	public double breathingHeardWithinBlocks = 10;
 	public boolean syncBreathingToSkipNight = true;
@@ -35,7 +37,8 @@ public final class Config {
 	public double tinyScale = 0.0625;
 	public double tableFallHearts = 3;
 	public double giveUpSeconds = 2;
-	public boolean inventoryGridShrinks = true;
+	/** The 2x2 grid in your inventory shrinks you too. Off: inventory crafting works normally. */
+	public boolean tinyCraftingInInventory = false;
 
 	// Shoes
 	/** The shoe menu opens when this stage starts, and for anyone joining at or after it. 0 = as soon as someone joins. */

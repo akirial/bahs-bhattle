@@ -5,12 +5,16 @@ import dev.pointless.perftweaks.Net;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.InBedChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 
 /** The HUD state the server last sent, plus local key handling. */
 public final class ClientState {
 	private static Net.State state = new Net.State(0, false, 1f, 0f, 0f, 0);
 	private static boolean tieHeld;
+	private static boolean menuOpen;
 	/** Camera wobble after a trip, counts down in ticks. */
 	private static int tripTicks;
 	private static byte tripKind;
@@ -45,6 +49,7 @@ public final class ClientState {
 	public static void reset() {
 		state = new Net.State(0, false, 1f, 0f, 0f, 0);
 		tieHeld = false;
+		menuOpen = false;
 		tripTicks = 0;
 		ClientVisuals.clear();
 	}
@@ -82,6 +87,15 @@ public final class ClientState {
 			if (ClientPlayNetworking.canSend(Net.TieKey.TYPE)) {
 				ClientPlayNetworking.send(new Net.TieKey(held));
 			}
+		}
+
+		// Breathing waits while the pause menu, chat or settings are open. Not inventories (E opens yours, and
+		// you could hide in it forever) and not the bed screen (sleeping needs everyone breathing together).
+		Screen screen = mc.gui.screen();
+		boolean menu = screen != null && !(screen instanceof AbstractContainerScreen<?>) && !(screen instanceof InBedChatScreen);
+		if (menu != menuOpen && ClientPlayNetworking.canSend(Net.MenuOpen.TYPE)) {
+			menuOpen = menu;
+			ClientPlayNetworking.send(new Net.MenuOpen(menu));
 		}
 
 		// The evil E: inventory always goes back to E while breathing is on.

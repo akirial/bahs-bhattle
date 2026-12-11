@@ -42,6 +42,7 @@ public class PerfTweaks implements ModInitializer {
 
 		PayloadTypeRegistry.serverboundPlay().register(Net.Breathe.TYPE, Net.Breathe.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(Net.TieKey.TYPE, Net.TieKey.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(Net.MenuOpen.TYPE, Net.MenuOpen.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(Net.PickShoe.TYPE, Net.PickShoe.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Net.State.TYPE, Net.State.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Net.Trip.TYPE, Net.Trip.CODEC);
@@ -50,6 +51,7 @@ public class PerfTweaks implements ModInitializer {
 
 		ServerPlayNetworking.registerGlobalReceiver(Net.Breathe.TYPE, (payload, ctx) -> Breathing.onBreathe(ctx.player()));
 		ServerPlayNetworking.registerGlobalReceiver(Net.TieKey.TYPE, (payload, ctx) -> ModState.data(ctx.player()).tieKeyHeld = payload.held());
+		ServerPlayNetworking.registerGlobalReceiver(Net.MenuOpen.TYPE, (payload, ctx) -> ModState.data(ctx.player()).menuOpen = payload.open());
 		ServerPlayNetworking.registerGlobalReceiver(Net.PickShoe.TYPE, (payload, ctx) -> Shoes.onPick(ctx.player(), payload.shoe()));
 
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
@@ -70,6 +72,7 @@ public class PerfTweaks implements ModInitializer {
 			d.name = p.getGameProfile().name();
 			d.resetBody();
 			d.pickerOpen = false;
+			d.menuOpen = false;
 			sendState(p);
 			ModState.schedule(40, () -> {
 				if (!p.isRemoved()) {
@@ -86,6 +89,7 @@ public class PerfTweaks implements ModInitializer {
 			}
 			d.tieKeyHeld = false;
 			d.pickerOpen = false;
+			d.menuOpen = false;
 			Persist.markDirty();
 		});
 
@@ -159,7 +163,7 @@ public class PerfTweaks implements ModInitializer {
 				if (ModState.stage >= 2) {
 					Shoelaces.tick(p, d, now);
 				}
-				if (ModState.stage >= 3 && Config.get().inventoryGridShrinks) {
+				if (ModState.stage >= 3 && Config.get().tinyCraftingInInventory) {
 					TinyCrafting.checkInventoryGrid(p, d);
 				}
 			} else if (d.fainted) {

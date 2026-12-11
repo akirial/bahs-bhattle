@@ -3,12 +3,15 @@
 A Fabric mod for Minecraft **26.4** with three pointless mechanics that stack up:
 
 1. **Press E to breathe.** Your lungs drain; press E (which still opens your inventory) or you pass out.
-   Every breath makes your chest puff up like a balloon and wobble back down. Everyone can see it.
+   Every breath blows you up like a balloon: chest out, cheeks puffed, arms floating, then the air comes out
+   like a let-go balloon. The emptier your lungs were, the bigger the gasp, and now and then a mega breath spins
+   you round on the spot. Everyone can see it. Breathing waits while the pause menu,
+   chat or settings are open (not your inventory, or you could hide in it).
 2. **Shoelaces.** Your laces come untied and drag on the ground. You trip, drop things and face-plant until you
    crouch, look down at your shoes and hold **G**. Walk into someone with untied laces and you step on them.
 3. **Tiny crafting.** Using a crafting table shrinks you onto it. Walk the 3x3 grid, right-click squares to place
-   ingredients, then jump into the result in the middle to grow back. The 2x2 inventory grid shrinks you onto
-   the block you are standing on.
+   ingredients, then jump into the result in the middle to grow back. The 2x2 grid in your inventory still works
+   normally (set `tinyCraftingInInventory` to shrink you onto the block you stand on there too).
 
 Plus **shoes**: everyone starts in basic shoes and picks a pair from a menu. Every pair has real 3D laces:
 criss-cross up the front, a bow when tied, and two floppy strings that hang down and drag along the floor when

@@ -1,11 +1,13 @@
 package dev.pointless.perftweaks.client;
 
+import dev.pointless.perftweaks.BreathShape;
 import dev.pointless.perftweaks.Net;
 import dev.pointless.perftweaks.ShoeType;
 import dev.pointless.perftweaks.Shoes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -73,6 +75,79 @@ public final class LungHud {
 		if (ClientState.stage() >= 1) {
 			drawShoe(g, mc, w, h, s);
 		}
+		// Under an inventory these are drawn on top of the screen instead (E opens it, so that's often).
+		if (!(mc.gui.screen() instanceof AbstractContainerScreen<?>)) {
+			drawBreathWords(g, false);
+		}
+	}
+
+	private static final int INHALE_WORDS = 5;
+	private static final int EXHALE_WORDS = 5;
+
+	/** Comic-book sound words for your own breaths: a "HUUUP!" going in, a "pbbbbt" coming out. */
+	public static void drawBreathWords(GuiGraphicsExtractor g, boolean overScreen) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || !ClientState.running()) {
+			return;
+		}
+		ClientVisuals.Look look = ClientVisuals.get(mc.player.getId());
+		if (look == null) {
+			return;
+		}
+		float t = look.sinceBreath();
+		float size = look.breathSize;
+		boolean mega = BreathShape.mega(size);
+		float out = BreathShape.exhaleAt(size);
+		float exhaleLength = mega ? BreathShape.MEGA_DEFLATE_SECONDS + 0.3f : 0.8f;
+		if (t < 0f || t > out + exhaleLength) {
+			return;
+		}
+		int variant = (int) ((look.breathNanos >>> 16) & 0x7FFFFFFF);
+		boolean in = t < out;
+		String key;
+		if (mega) {
+			key = in ? "perftweaks.hud.inhale.mega" : "perftweaks.hud.exhale.mega";
+		} else if (in) {
+			key = size >= 1.3f ? "perftweaks.hud.inhale.gasp" : "perftweaks.hud.inhale." + variant % INHALE_WORDS;
+		} else {
+			key = "perftweaks.hud.exhale." + variant % EXHALE_WORDS;
+		}
+		Component word = Component.translatable(key);
+
+		float x = g.guiWidth() / 2f;
+		float y = overScreen ? Math.max(14f, g.guiHeight() / 2f - 100f) : g.guiHeight() / 2f - 40f;
+		float scale;
+		float angle;
+		int color;
+		float alpha = 1f;
+		long ms = System.currentTimeMillis();
+		if (in) {
+			// Swells up with your chest.
+			float k = Math.clamp(BreathAnimator.inflation(t, size), 0f, 1.2f);
+			scale = (1.1f + 0.9f * k) * (mega ? 1.5f : 1f);
+			angle = -0.08f + (mega ? 0.05f * Mth.sin(ms / 30f) : 0f);
+			color = mega ? 0xFFE14A : 0x9FE7FF;
+		} else {
+			// Blows away sideways, shaking, and fades.
+			float u = (t - out) / exhaleLength;
+			x += 50f * u + 2.5f * (1f - u) * Mth.sin(ms / 18f);
+			y -= 18f * u;
+			scale = (1.5f - 0.4f * u) * (mega ? 1.4f : 1f);
+			angle = 0.1f + 0.06f * Mth.sin(ms / 25f) * (1f - u);
+			color = mega ? 0xFFE14A : 0xF0F0F0;
+			alpha = 1f - u * u;
+		}
+		int a = Math.clamp((int) (alpha * 255), 0, 255);
+		if (a < 8) {
+			return;
+		}
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(x, y);
+		pose.rotate(angle);
+		pose.scale(scale, scale);
+		g.centeredText(mc.font, word, 0, -4, a << 24 | color);
+		pose.popMatrix();
 	}
 
 	private static void drawLungs(GuiGraphicsExtractor g, int w, int h, Net.State s) {

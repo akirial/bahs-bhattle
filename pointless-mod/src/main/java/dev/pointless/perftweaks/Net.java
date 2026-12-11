@@ -21,6 +21,17 @@ public final class Net {
 		}
 	}
 
+	/** A menu that pauses breathing (pause menu, chat, settings; not an inventory) opened or closed. */
+	public record MenuOpen(boolean open) implements CustomPacketPayload {
+		public static final Type<MenuOpen> TYPE = new Type<>(PerfTweaks.id("menu_open"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, MenuOpen> CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, MenuOpen::open, MenuOpen::new);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
 	/** Player started or stopped holding G (tie shoelace). */
 	public record TieKey(boolean held) implements CustomPacketPayload {
 		public static final Type<TieKey> TYPE = new Type<>(PerfTweaks.id("tie_key"));
@@ -84,7 +95,7 @@ public final class Net {
 	 * What other players should SEE about a player: chest breathing, shoelaces, blue face.
 	 * Sent to everyone who can see that player (and to the player themselves).
 	 */
-	public record Visual(int entityId, byte event, int flags, float lung, byte shoe) implements CustomPacketPayload {
+	public record Visual(int entityId, byte event, int flags, float lung, byte shoe, float size) implements CustomPacketPayload {
 		public static final byte EVENT_UPDATE = 0;
 		public static final byte EVENT_BREATH = 1;
 		public static final byte EVENT_SNAP = 2;
@@ -104,10 +115,11 @@ public final class Net {
 			buf.writeVarInt(flags);
 			buf.writeFloat(lung);
 			buf.writeByte(shoe);
+			buf.writeFloat(size);
 		}
 
 		private static Visual read(RegistryFriendlyByteBuf buf) {
-			return new Visual(buf.readVarInt(), buf.readByte(), buf.readVarInt(), buf.readFloat(), buf.readByte());
+			return new Visual(buf.readVarInt(), buf.readByte(), buf.readVarInt(), buf.readFloat(), buf.readByte(), buf.readFloat());
 		}
 
 		public boolean has(int flag) {

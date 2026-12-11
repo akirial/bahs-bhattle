@@ -35,8 +35,9 @@ public final class Breathing {
 			Visuals.dizzyStars(p, now);
 		}
 
-		// No suffocating while choosing shoes.
-		if (d.pickerOpen) {
+		// No suffocating while choosing shoes, or in the pause menu, chat or settings.
+		// Inventories don't count: E opens yours, and you could just stay in it.
+		if (d.pickerOpen || d.menuOpen) {
 			return;
 		}
 
@@ -113,6 +114,11 @@ public final class Breathing {
 			return;
 		}
 
+		// The emptier you were, the bigger the gasp. Now and then one is enormous.
+		float size = BreathShape.size(d.lung, d.suffocationTicks > 0);
+		if (p.getRandom().nextFloat() < c.megaBreathChance) {
+			size = BreathShape.MEGA;
+		}
 		d.lung = 1f;
 		if (d.suffocationTicks > 0) {
 			stopSuffocating(p, d);
@@ -143,13 +149,42 @@ public final class Breathing {
 		if (now < d.hyperUntil) {
 			pitch += 0.3f;
 		}
-		Util.soundNear(p.level(), p.position(), SoundEvents.PLAYER_BREATH, 1.0f, pitch, c.breathingHeardWithinBlocks);
-		Visuals.broadcast(p, Net.Visual.EVENT_BREATH);
-		ModState.schedule(9, () -> {
-			if (p.isAlive() && !p.isRemoved()) {
-				Visuals.exhalePuff(p);
+		double heard = c.breathingHeardWithinBlocks;
+		float tinyPitch = scale < 0.5f ? 1.8f : 1f;
+		Util.soundNear(p.level(), p.position(), SoundEvents.PLAYER_BREATH, 1.0f, pitch, heard);
+		// Sucking air in sounds like a pufferfish blowing up. Bigger gasps are deeper.
+		Util.soundNear(p.level(), p.position(), SoundEvents.PUFFER_FISH_BLOW_UP, 0.9f, Math.clamp(1.55f - 0.4f * size, 0.5f, 2f) * tinyPitch, heard);
+		boolean mega = BreathShape.mega(size);
+		if (mega) {
+			ModState.schedule(6, () -> Util.soundNear(p.level(), p.position(), SoundEvents.PUFFER_FISH_BLOW_UP, 1f, 0.5f * tinyPitch, heard));
+			d.addStat("mega", 1);
+		}
+		Visuals.broadcast(p, Net.Visual.EVENT_BREATH, size);
+
+		float finalSize = size;
+		ModState.schedule(Math.round(BreathShape.exhaleAt(size) * 20), () -> {
+			if (!p.isAlive() || p.isRemoved()) {
+				return;
 			}
+			Visuals.exhalePuff(p, finalSize);
+			Util.soundNear(p.level(), p.position(), SoundEvents.PUFFER_FISH_BLOW_OUT, 0.9f,
+					(0.9f + p.getRandom().nextFloat() * 0.4f) * tinyPitch, heard);
 		});
+		if (mega) {
+			// Let go of the balloon: you spin round on the spot while the air squirts out.
+			long start = Math.round(BreathShape.exhaleAt(size) * 20);
+			int spurts = Math.round(BreathShape.MEGA_DEFLATE_SECONDS * 20 / 3);
+			for (int i = 1; i <= spurts; i++) {
+				float u = i * 3 / 20f;
+				float notePitch = (0.6f + 1.2f * i / spurts) * tinyPitch;
+				ModState.schedule(start + i * 3L, () -> {
+					if (p.isAlive() && !p.isRemoved()) {
+						Visuals.deflateSpurt(p, BreathShape.megaSpin(u));
+						Util.soundNear(p.level(), p.position(), SoundEvents.PUFFER_FISH_BLOW_OUT, 0.7f, notePitch, heard);
+					}
+				});
+			}
+		}
 	}
 
 	private static void stopSuffocating(ServerPlayer p, PlayerData d) {

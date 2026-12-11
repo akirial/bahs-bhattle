@@ -28,8 +28,13 @@ public final class Visuals {
 	}
 
 	public static void broadcast(ServerPlayer p, byte event) {
+		broadcast(p, event, 0f);
+	}
+
+	/** size: for a breath, how big it is (see BreathShape). */
+	public static void broadcast(ServerPlayer p, byte event, float size) {
 		PlayerData d = ModState.data(p);
-		Net.Visual payload = new Net.Visual(p.getId(), event, flags(p, d), d.lung, (byte) d.shoe.ordinal());
+		Net.Visual payload = new Net.Visual(p.getId(), event, flags(p, d), d.lung, (byte) d.shoe.ordinal(), size);
 		Set<ServerPlayer> targets = new HashSet<>(PlayerLookup.tracking(p));
 		targets.add(p);
 		for (ServerPlayer t : targets) {
@@ -39,19 +44,55 @@ public final class Visuals {
 		}
 	}
 
-	/** A puff of breath out of the player's mouth. */
-	public static void exhalePuff(ServerPlayer p) {
+	/**
+	 * A puff of breath out of the player's mouth. Bigger breaths blow a bigger, faster cloud. The breather gets a
+	 * small one lower down instead, so it doesn't cover the middle of their screen in first person.
+	 */
+	public static void exhalePuff(ServerPlayer p, float size) {
 		ServerLevel level = p.level();
 		Vec3 look = p.getLookAngle();
 		float s = p.getScale();
 		Vec3 mouth = p.getEyePosition().add(look.scale(0.35 * s)).add(0, -0.12 * s, 0);
-		for (int i = 0; i < 4; i++) {
-			double spread = 0.02;
-			double vx = look.x * 0.12 + (level.getRandom().nextDouble() - 0.5) * spread;
-			double vy = look.y * 0.12 + 0.01 + (level.getRandom().nextDouble() - 0.5) * spread;
-			double vz = look.z * 0.12 + (level.getRandom().nextDouble() - 0.5) * spread;
-			// count 0 = the dx/dy/dz values are the particle's velocity. POOF, not CLOUD: clouds sink to the nearest player's feet.
-			level.sendParticles(ParticleTypes.POOF, mouth.x, mouth.y, mouth.z, 0, vx * s, vy * s, vz * s, 1.0);
+		Vec3 ownMouth = p.getEyePosition().add(look.scale(0.9 * s)).add(0, -0.55 * s, 0);
+		int count = 2 + Math.round(3 * size);
+		double speed = 0.08 + 0.06 * size;
+		for (int i = 0; i < count; i++) {
+			double spread = 0.02 + 0.02 * size;
+			double vx = look.x * speed + (level.getRandom().nextDouble() - 0.5) * spread;
+			double vy = look.y * speed + 0.01 + (level.getRandom().nextDouble() - 0.5) * spread;
+			double vz = look.z * speed + (level.getRandom().nextDouble() - 0.5) * spread;
+			puff(p, mouth, i < 2 ? ownMouth : null, vx * s, vy * s, vz * s);
+		}
+	}
+
+	/** Air squirting out sideways while a mega breath spins around. */
+	public static void deflateSpurt(ServerPlayer p, float spin) {
+		ServerLevel level = p.level();
+		float s = p.getScale();
+		double yaw = Math.toRadians(p.getYRot()) + spin;
+		// Out of the side of the mouth, at right angles to where the spinning face points.
+		double dx = Math.cos(yaw);
+		double dz = Math.sin(yaw);
+		Vec3 from = p.getEyePosition().add(0, -0.15 * s, 0);
+		Vec3 ownFrom = p.getEyePosition().add(0, -0.6 * s, 0);
+		for (int i = 0; i < 2; i++) {
+			double jitter = (level.getRandom().nextDouble() - 0.5) * 0.03;
+			puff(p, from, i == 0 ? ownFrom : null, (dx * 0.18 + jitter) * s, 0.02 * s, (dz * 0.18 - jitter) * s);
+		}
+	}
+
+	/**
+	 * One POOF particle moving at (vx, vy, vz): at {@code at} for everyone else, at {@code own} for the breather
+	 * (null: they don't get this one). POOF, not CLOUD: clouds sink to the nearest player's feet.
+	 */
+	private static void puff(ServerPlayer breather, Vec3 at, Vec3 own, double vx, double vy, double vz) {
+		ServerLevel level = breather.level();
+		for (ServerPlayer viewer : level.players()) {
+			Vec3 pos = viewer == breather ? own : at;
+			if (pos != null) {
+				// count 0 = the dx/dy/dz values are the particle's velocity.
+				level.sendParticles(viewer, ParticleTypes.POOF, false, false, pos.x, pos.y, pos.z, 0, vx, vy, vz, 1.0);
+			}
 		}
 	}
 

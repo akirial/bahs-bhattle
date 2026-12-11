@@ -4,10 +4,12 @@
   "package": "dev.pointless.perftweaks.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "CameraMixin",
+    "GameRendererMixin",
     "KeyboardHandlerMixin",
     "LivingEntityRendererMixin",
     "LivingEntityRenderStateMixin",
-    "PlayerModelMixin"
+    "HumanoidModelMixin"
   ],
   "injectors": {
     "defaultRequire": 1

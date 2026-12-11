@@ -300,7 +300,7 @@ public final class TinyCrafting {
 		return g;
 	}
 
-	/** The 2x2 grid in the inventory shrinks you onto the block you are standing on. */
+	/** With tinyCraftingInInventory on, the 2x2 grid in the inventory shrinks you onto the block you are standing on. */
 	public static void checkInventoryGrid(ServerPlayer p, PlayerData d) {
 		if (d.grid != null || p.containerMenu != p.inventoryMenu) {
 			return;
