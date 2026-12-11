@@ -5,11 +5,14 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "CameraMixin",
+    "EntityMixin",
     "GameRendererMixin",
+    "HumanoidModelMixin",
     "KeyboardHandlerMixin",
-    "LivingEntityRendererMixin",
+    "LevelExtractorMixin",
     "LivingEntityRenderStateMixin",
-    "HumanoidModelMixin"
+    "LivingEntityRendererMixin",
+    "MinecraftMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -44,15 +45,18 @@ public class PerfTweaks implements ModInitializer {
 		PayloadTypeRegistry.serverboundPlay().register(Net.TieKey.TYPE, Net.TieKey.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(Net.MenuOpen.TYPE, Net.MenuOpen.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(Net.PickShoe.TYPE, Net.PickShoe.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(Net.MiniBreak.TYPE, Net.MiniBreak.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Net.State.TYPE, Net.State.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Net.Trip.TYPE, Net.Trip.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Net.Visual.TYPE, Net.Visual.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Net.OpenShoePicker.TYPE, Net.OpenShoePicker.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(Net.TinyGrid.TYPE, Net.TinyGrid.CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(Net.Breathe.TYPE, (payload, ctx) -> Breathing.onBreathe(ctx.player()));
 		ServerPlayNetworking.registerGlobalReceiver(Net.TieKey.TYPE, (payload, ctx) -> ModState.data(ctx.player()).tieKeyHeld = payload.held());
 		ServerPlayNetworking.registerGlobalReceiver(Net.MenuOpen.TYPE, (payload, ctx) -> ModState.data(ctx.player()).menuOpen = payload.open());
 		ServerPlayNetworking.registerGlobalReceiver(Net.PickShoe.TYPE, (payload, ctx) -> Shoes.onPick(ctx.player(), payload.shoe()));
+		ServerPlayNetworking.registerGlobalReceiver(Net.MiniBreak.TYPE, (payload, ctx) -> TinyCrafting.onMiniBreak(ctx.player(), payload.cell()));
 
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			ModState.server = server;
@@ -110,10 +114,12 @@ public class PerfTweaks implements ModInitializer {
 			PlayerData d = ModState.data(newPlayer);
 			d.resetBody();
 			d.grid = null;
+			TinyCrafting.sendGrid(newPlayer, null);
 			Shoes.applyPerks(newPlayer, d);
 		});
 		EntitySleepEvents.ALLOW_RESETTING_TIME.register(SleepSync::allowResettingTime);
 		UseBlockCallback.EVENT.register(TinyCrafting::onUseBlock);
+		AttackBlockCallback.EVENT.register(TinyCrafting::onAttackBlock);
 		ServerEntityEvents.ENTITY_LOAD.register(TinyCrafting::onEntityLoad);
 		ServerEntityEvents.ENTITY_LOAD.register(MobShoes::onEntityLoad);
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> PointlessCommand.register(dispatcher));

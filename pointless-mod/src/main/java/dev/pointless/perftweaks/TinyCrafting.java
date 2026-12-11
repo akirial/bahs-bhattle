@@ -3,6 +3,12 @@ package dev.pointless.perftweaks;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import com.mojang.math.Transformation;
+import dev.pointless.perftweaks.mixin.BlockDisplayAccessor;
+import dev.pointless.perftweaks.mixin.DisplayAccessor;
+import dev.pointless.perftweaks.mixin.ItemDisplayAccessor;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -10,27 +16,37 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,8 +59,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Stage 3: using a crafting table shrinks you onto it. Walk around the 3x3 grid, place the ingredients by hand,
- * then jump into the result in the middle to claim it and grow back.
+ * Stage 3: using a crafting table shrinks you onto it. Walk around the 3x3 grid and build the recipe: each item you
+ * put on a square becomes a mini block filling that square (or lies flat on it, for things that aren't blocks). Then
+ * jump into the result in the middle to claim it and grow back.
  */
 public final class TinyCrafting {
 	public static final String DISPLAY_TAG = "perftweaks_display";
@@ -74,7 +91,7 @@ public final class TinyCrafting {
 		final boolean table;
 		final double top;
 		final ItemStack[] cells;
-		final ItemEntity[] displays;
+		final Entity[] displays;
 		final Set<UUID> tiny = new HashSet<>();
 		ItemStack result = ItemStack.EMPTY;
 		ItemEntity resultDisplay;
@@ -88,7 +105,7 @@ public final class TinyCrafting {
 			this.table = table;
 			this.top = top;
 			this.cells = new ItemStack[size * size];
-			this.displays = new ItemEntity[size * size];
+			this.displays = new Entity[size * size];
 			for (int i = 0; i < cells.length; i++) {
 				cells[i] = ItemStack.EMPTY;
 			}
@@ -103,19 +120,69 @@ public final class TinyCrafting {
 		}
 
 		Vec3 cellCenter(int index) {
-			int cx = index % size;
-			int cz = index / size;
-			return new Vec3(pos.getX() + (cx + 0.5) / size, top, pos.getZ() + (cz + 0.5) / size);
+			return new Vec3(pos.getX() + MiniBlocks.squareCentre(index % size, size, table), top,
+					pos.getZ() + MiniBlocks.squareCentre(index / size, size, table));
 		}
 
+		/** Width of one square (on a crafting table: the 2x2-pixel squares drawn on its top). */
+		double cell() {
+			return MiniBlocks.squareSize(size, table);
+		}
+
+		/** The square next to this one in a direction, or -1 off the edge. */
+		int neighbour(int index, Direction dir) {
+			int cx = index % size + dir.getStepX();
+			int cz = index / size + dir.getStepZ();
+			return cx < 0 || cz < 0 || cx >= size || cz >= size ? -1 : cz * size + cx;
+		}
+
+		List<AABB> cellBoxes(int index) {
+			return MiniBlocks.gridBoxes(MiniBlocks.code(cells[index]), index, size, table, pos.getX(), top, pos.getZ());
+		}
+
+		/** The space a square's contents take up (the whole square, up to the top of what is there). */
+		AABB cellSpace(int index) {
+			double x0 = pos.getX() + MiniBlocks.squareMin(index % size, size, table);
+			double z0 = pos.getZ() + MiniBlocks.squareMin(index / size, size, table);
+			return new AABB(x0, top, z0, x0 + cell(), top + MiniBlocks.height(MiniBlocks.code(cells[index]), cell()), z0 + cell());
+		}
+
+		int[] codes() {
+			int[] out = new int[cells.length];
+			for (int i = 0; i < cells.length; i++) {
+				out[i] = MiniBlocks.code(cells[i]);
+			}
+			return out;
+		}
+
+		/** How tall the build is where the result appears. */
+		double centreHeight() {
+			if (size % 2 == 1) {
+				return MiniBlocks.height(MiniBlocks.code(cells[cells.length / 2]), cell());
+			}
+			double h = 0;
+			for (ItemStack s : cells) {
+				h = Math.max(h, MiniBlocks.height(MiniBlocks.code(s), cell()));
+			}
+			return h;
+		}
+
+		double resultY() {
+			return top + Math.max(0.2, centreHeight() + 0.1);
+		}
+
+		void sync() {
+			for (UUID u : tiny) {
+				ServerPlayer p = level.getServer().getPlayerList().getPlayer(u);
+				if (p != null) {
+					sendGrid(p, this);
+				}
+			}
+		}
+
+		/** The square nearest to a point. */
 		int cellAt(double x, double z) {
-			int cx = clamp((int) Math.floor((x - pos.getX()) * size));
-			int cz = clamp((int) Math.floor((z - pos.getZ()) * size));
-			return cz * size + cx;
-		}
-
-		private int clamp(int v) {
-			return Math.max(0, Math.min(size - 1, v));
+			return MiniBlocks.nearestSquare(z - pos.getZ(), size, table) * size + MiniBlocks.nearestSquare(x - pos.getX(), size, table);
 		}
 
 		boolean empty() {
@@ -138,10 +205,37 @@ public final class TinyCrafting {
 				displays[i] = null;
 			}
 			if (!stack.isEmpty()) {
-				Vec3 c = cellCenter(i);
-				displays[i] = display(level, c.x, c.y + 0.01, c.z, stack, false);
+				displays[i] = miniDisplay(this, i, stack);
+				liftOutOf(i);
 			}
 			updateMatch();
+			if (resultDisplay != null) {
+				Vec3 c = center();
+				resultDisplay.setPos(c.x, resultY(), c.z);
+			}
+			sync();
+		}
+
+		/** Anyone standing where a mini block just appeared ends up on top of it (that's how you build up). */
+		private void liftOutOf(int i) {
+			List<AABB> boxes = cellBoxes(i);
+			for (UUID u : tiny) {
+				ServerPlayer p = level.getServer().getPlayerList().getPlayer(u);
+				if (p == null) {
+					continue;
+				}
+				AABB body = p.getBoundingBox().deflate(1.0E-4);
+				double up = Double.NEGATIVE_INFINITY;
+				for (AABB b : boxes) {
+					if (b.intersects(body)) {
+						up = Math.max(up, b.maxY);
+					}
+				}
+				if (up > p.getY()) {
+					p.teleportTo(p.getX(), up + 1.0E-3, p.getZ());
+					p.setDeltaMovement(Vec3.ZERO);
+				}
+			}
 		}
 
 		/** Works out whether the grid matches a recipe. Any rotation counts, since you could be facing any way. */
@@ -178,9 +272,9 @@ public final class TinyCrafting {
 				}
 				if (!result.isEmpty()) {
 					Vec3 c = center();
-					resultDisplay = display(level, c.x, top + 0.3, c.z, result, true);
+					resultDisplay = display(level, c.x, resultY(), c.z, result, true);
 					// Small specks: the people watching this are 1/16 size, so end rods would fill their screen.
-					level.sendParticles(new DustParticleOptions(0xFFE680, 0.3f), c.x, top + 0.3, c.z, 14, 0.08, 0.06, 0.08, 0);
+					level.sendParticles(new DustParticleOptions(0xFFE680, 0.3f), c.x, resultY(), c.z, 14, 0.08, 0.06, 0.08, 0);
 					Util.soundNear(level, c, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 1.6f, 16);
 					for (UUID u : tiny) {
 						ServerPlayer p = level.getServer().getPlayerList().getPlayer(u);
@@ -220,10 +314,135 @@ public final class TinyCrafting {
 			}
 			result = ItemStack.EMPTY;
 			match = null;
+			sync();
 		}
 	}
 
+	/** What the server tells a tiny player's game about the grid under them (null: you are not on one). */
+	public static void sendGrid(ServerPlayer p, Grid g) {
+		if (ServerPlayNetworking.canSend(p, Net.TinyGrid.TYPE)) {
+			ServerPlayNetworking.send(p, g == null ? Net.TinyGrid.NONE : new Net.TinyGrid(g.pos, g.size, g.table, g.top, g.codes()));
+		}
+	}
+
+	// ---- Mini blocks ----
+
+	private enum Look {
+		/** A real block model, scaled down to the square. */
+		BLOCK,
+		/** A block drawn by its item model (chests, beds...), scaled to the square. */
+		ITEM_BLOCK,
+		/** A flat item lying on the square. */
+		FLAT
+	}
+
+	private static Entity miniDisplay(Grid g, int i, ItemStack stack) {
+		BlockState state = MiniBlocks.blockFor(stack);
+		Display display;
+		Look look;
+		if (state != null && state.getRenderShape() == RenderShape.MODEL) {
+			Display.BlockDisplay block = new Display.BlockDisplay(EntityTypes.BLOCK_DISPLAY, g.level);
+			((BlockDisplayAccessor) block).perftweaks$setBlockState(state);
+			display = block;
+			look = Look.BLOCK;
+		} else {
+			Display.ItemDisplay item = new Display.ItemDisplay(EntityTypes.ITEM_DISPLAY, g.level);
+			((ItemDisplayAccessor) item).perftweaks$setItemStack(stack.copyWithCount(1));
+			((ItemDisplayAccessor) item).perftweaks$setItemTransform(ItemDisplayContext.NONE);
+			display = item;
+			look = state != null ? Look.ITEM_BLOCK : Look.FLAT;
+		}
+		Vec3 c = g.cellCenter(i);
+		display.setPos(c.x, g.top, c.z);
+		display.addTag(DISPLAY_TAG);
+		double cell = g.cell();
+		DisplayAccessor access = (DisplayAccessor) display;
+		access.perftweaks$setTransformation(miniTransform(look, cell, 0.3f));
+		spawn(g.level, display);
+		// Pop in: grow past full size, then settle.
+		ModState.schedule(1, () -> resize(display, miniTransform(look, cell, 1.12f), 2));
+		ModState.schedule(3, () -> resize(display, miniTransform(look, cell, 1.0f), 2));
+		return display;
+	}
+
+	private static void resize(Display display, Transformation to, int ticks) {
+		if (display.isRemoved()) {
+			return;
+		}
+		DisplayAccessor access = (DisplayAccessor) display;
+		access.perftweaks$setInterpolationDuration(ticks);
+		access.perftweaks$setInterpolationDelay(0);
+		access.perftweaks$setTransformation(to);
+	}
+
+	/** Scales a model to fill one square, standing on the table. */
+	private static Transformation miniTransform(Look look, double cell, float grow) {
+		float w = (float) (cell * (1 - 2 * MiniBlocks.INSET)) * grow;
+		float h = (float) cell * grow;
+		Quaternionf none = new Quaternionf();
+		return switch (look) {
+			// Block models go from 0 to 1, so shift back by half to centre them on the square.
+			case BLOCK -> new Transformation(new Vector3f(-w / 2, 0, -w / 2), none, new Vector3f(w, h, w), new Quaternionf());
+			// Item models are centred on the entity.
+			case ITEM_BLOCK -> new Transformation(new Vector3f(0, h / 2, 0), none, new Vector3f(w, h, w), new Quaternionf());
+			// Lie the item down, face up. It is one pixel thick.
+			case FLAT -> new Transformation(new Vector3f(0, w / 32 + 0.0015f, 0), new Quaternionf().rotationX((float) (-Math.PI / 2)),
+					new Vector3f(w, w, w), new Quaternionf());
+		};
+	}
+
+	private static BlockState stateOf(ItemStack stack) {
+		return MiniBlocks.blockFor(stack);
+	}
+
+	private static void playBlockSound(Grid g, int i, ItemStack stack, boolean place) {
+		Vec3 c = g.cellCenter(i);
+		BlockState state = stateOf(stack);
+		if (state == null) {
+			if (place) {
+				Util.soundNear(g.level, c, SoundEvents.CHICKEN_EGG, 0.7f, 1.8f, 8);
+			} else {
+				Util.soundNear(g.level, c, SoundEvents.ITEM_PICKUP, 0.6f, 1.6f, 8);
+			}
+			return;
+		}
+		BlockSoundSet sounds = state.getSounds(g.level);
+		Optional<Holder<SoundEvent>> sound = place ? sounds.placeSound() : sounds.breakSound();
+		// Higher pitched, because it is a tiny block.
+		sound.ifPresent(s -> Util.soundNear(g.level, c, s, (sounds.volume() + 1f) / 2f, sounds.pitch() * 0.8f * 1.6f, 10));
+		if (!place) {
+			// Block crumbs are as big as a mini block, so break it into small specks of its colour instead.
+			double h = MiniBlocks.height(Block.getId(state), g.cell());
+			int colour = state.getMapColor(g.level, g.pos).col;
+			g.level.sendParticles(new DustParticleOptions(colour == 0 ? 0x8B6B4A : colour, 0.45f), c.x, g.top + h / 2, c.z, 14,
+					g.cell() / 4, h / 4, g.cell() / 4, 0);
+			g.level.sendParticles(new DustParticleOptions(0xFFFFFF, 0.3f), c.x, g.top + h, c.z, 4, g.cell() / 4, 0.01, g.cell() / 4, 0);
+		}
+	}
+
+	private static void place(Grid g, int i, ItemStack one) {
+		g.setCell(i, one);
+		playBlockSound(g, i, one, true);
+	}
+
+	private static void takeBack(ServerPlayer p, Grid g, int i) {
+		ItemStack taken = g.cells[i];
+		g.setCell(i, ItemStack.EMPTY);
+		playBlockSound(g, i, taken, false);
+		Util.give(p, taken);
+	}
+
 	private static boolean spawningDisplay;
+
+	private static void spawn(ServerLevel level, Entity e) {
+		// ENTITY_LOAD fires inside addFreshEntity, before the grid has stored this entity: don't let it count as a leftover.
+		spawningDisplay = true;
+		try {
+			level.addFreshEntity(e);
+		} finally {
+			spawningDisplay = false;
+		}
+	}
 
 	private static ItemEntity display(ServerLevel level, double x, double y, double z, ItemStack stack, boolean glow) {
 		ItemEntity e = new ItemEntity(level, x, y, z, stack.copyWithCount(1));
@@ -235,13 +454,7 @@ public final class TinyCrafting {
 		if (glow) {
 			e.setGlowingTag(true);
 		}
-		// ENTITY_LOAD fires inside addFreshEntity, before the grid has stored this entity: don't let it count as a leftover.
-		spawningDisplay = true;
-		try {
-			level.addFreshEntity(e);
-		} finally {
-			spawningDisplay = false;
-		}
+		spawn(level, e);
 		return e;
 	}
 
@@ -258,8 +471,8 @@ public final class TinyCrafting {
 		BlockPos pos = hit.getBlockPos();
 
 		if (d.grid != null) {
-			if (pos.equals(d.grid.pos) && hit.getDirection() == Direction.UP) {
-				clickCell(p, d.grid, hit.getLocation(), true);
+			if (pos.equals(d.grid.pos)) {
+				useOnGrid(p, d.grid, hit);
 				return InteractionResult.SUCCESS;
 			}
 			return InteractionResult.FAIL;
@@ -276,7 +489,7 @@ public final class TinyCrafting {
 				return InteractionResult.PASS; // vanilla places the block on top. Hope nobody was standing there.
 			}
 			if (existing != null && hit.getDirection() == Direction.UP) {
-				clickCell(p, existing, hit.getLocation(), false);
+				sabotage(p, existing, hit.getLocation());
 				return InteractionResult.SUCCESS;
 			}
 			return InteractionResult.PASS;
@@ -327,12 +540,16 @@ public final class TinyCrafting {
 	public static void shrink(ServerPlayer p, PlayerData d, Grid g) {
 		d.grid = g;
 		d.crouchTicks = 0;
+		d.lastJumpStat = jumpCount(p);
 		g.tiny.add(p.getUUID());
 		setTiny(p, true);
+		sendGrid(p, g);
 		Vec3 c = g.center();
-		// Start on a corner cell so the middle (where the result appears) is free.
-		Vec3 start = g.cellCenter(g.size == 3 ? g.size * g.size - 1 : 0);
-		p.teleportTo(start.x, g.top + 0.01, start.z);
+		// Start on the corner of the frame on your side, off the squares, looking at the grid.
+		double sx = p.getX() >= c.x ? 1 : -1;
+		double sz = p.getZ() >= c.z ? 1 : -1;
+		float yaw = (float) Math.toDegrees(Math.atan2(sx, -sz));
+		p.teleportTo(p.level(), c.x + sx * 0.405, g.top + 0.01, c.z + sz * 0.405, Set.of(), yaw, 25f, true);
 		p.setDeltaMovement(Vec3.ZERO);
 		Util.soundNear(p.level(), c, SoundEvents.AMETHYST_BLOCK_CHIME, 1f, 2f, 12);
 		ModState.schedule(4, () -> Util.soundNear(p.level(), c, SoundEvents.AMETHYST_BLOCK_CHIME, 1f, 1.6f, 12));
@@ -388,6 +605,7 @@ public final class TinyCrafting {
 			g.tiny.remove(p.getUUID());
 			forgetIfUnused(g);
 		}
+		sendGrid(p, null);
 		if (exit != Exit.NONE && p.isAlive()) {
 			Vec3 spot = exit == Exit.STEP_OFF && g != null && g.table ? exitSpot(p, g) : (fits(p, p.position()) ? p.position() : null);
 			if (spot == null) {
@@ -440,42 +658,83 @@ public final class TinyCrafting {
 
 	// ---- On the table ----
 
-	private static void clickCell(ServerPlayer p, Grid g, Vec3 hit, boolean fromInside) {
-		int cell = g.cellAt(hit.x, hit.z);
-		if (fromInside) {
-			int mine = g.cellAt(p.getX(), p.getZ());
-			int dx = Math.abs(cell % g.size - mine % g.size);
-			int dz = Math.abs(cell / g.size - mine / g.size);
-			if (Math.max(dx, dz) > 1) {
-				Util.actionBar(p, Component.translatable("perftweaks.tiny.too_far").withStyle(ChatFormatting.GRAY));
-				return;
-			}
+	private static double reach(ServerPlayer p) {
+		return p.blockInteractionRange() + 0.25;
+	}
+
+	/** Right-click on the grid while tiny: build on a square, or take back what is there with an empty hand. */
+	private static void useOnGrid(ServerPlayer p, Grid g, BlockHitResult hit) {
+		Vec3 at = hit.getLocation();
+		Direction face = hit.getDirection();
+		if (at.y < g.top - 1.0E-3 || p.getEyePosition().distanceTo(at) > reach(p)) {
+			return;
 		}
+		// The square that was clicked: nudge into the face, so clicking the side of a mini block counts as that block.
+		int clicked = g.cellAt(at.x - face.getStepX() * 1.0E-3, at.z - face.getStepZ() * 1.0E-3);
 		ItemStack held = p.getMainHandItem();
-		if (!g.cells[cell].isEmpty()) {
-			if (!fromInside) {
-				return;
-			}
-			ItemStack taken = g.cells[cell];
-			g.setCell(cell, ItemStack.EMPTY);
-			Util.give(p, taken);
-			Util.soundNear(g.level, g.cellCenter(cell), SoundEvents.ITEM_PICKUP, 0.6f, 1.6f, 8);
-			return;
-		}
 		if (held.isEmpty()) {
+			if (!g.cells[clicked].isEmpty()) {
+				takeBack(p, g, clicked);
+			}
 			return;
 		}
-		ItemStack one = held.split(1);
-		g.setCell(cell, one);
-		Util.soundNear(g.level, g.cellCenter(cell), SoundEvents.CHICKEN_EGG, 0.7f, 1.8f, 8);
-		if (!fromInside) {
-			ModState.data(p).addStat("sabotage", 1);
+		// Like building normally: clicking the side of a block puts the new one next to it.
+		int target = face.getAxis().isHorizontal() ? g.neighbour(clicked, face) : clicked;
+		if (target < 0) {
+			return;
 		}
+		if (!g.cells[target].isEmpty()) {
+			Util.actionBar(p, Component.translatable("perftweaks.tiny.occupied").withStyle(ChatFormatting.GRAY));
+			return;
+		}
+		place(g, target, held.split(1));
+	}
+
+	/** A full-size player shift-right-clicks an item onto someone's grid. */
+	private static void sabotage(ServerPlayer p, Grid g, Vec3 at) {
+		int cell = g.cellAt(at.x, at.z);
+		ItemStack held = p.getMainHandItem();
+		if (held.isEmpty() || !g.cells[cell].isEmpty()) {
+			return;
+		}
+		place(g, cell, held.split(1));
+		ModState.data(p).addStat("sabotage", 1);
+	}
+
+	/** Tiny players can't dig into the table they are standing on (they punch mini blocks instead). */
+	public static InteractionResult onAttackBlock(Player player, Level level, InteractionHand hand, BlockPos pos, Direction dir) {
+		if (level.isClientSide() || !(player instanceof ServerPlayer p)) {
+			return InteractionResult.PASS;
+		}
+		Grid g = ModState.data(p).grid;
+		return g != null && pos.equals(g.pos) ? InteractionResult.FAIL : InteractionResult.PASS;
+	}
+
+	/** Left-click on a square while tiny: break the mini block (or pick up the flat item) and get it back. */
+	public static void onMiniBreak(ServerPlayer p, int cell) {
+		PlayerData d = ModState.data(p);
+		Grid g = d.grid;
+		if (g == null || cell < 0 || cell >= g.cells.length || g.cells[cell].isEmpty()) {
+			return;
+		}
+		long now = ModState.now();
+		if (now - d.lastMiniBreak < 4) {
+			return;
+		}
+		AABB space = g.cellSpace(cell);
+		Vec3 eye = p.getEyePosition();
+		Vec3 nearest = new Vec3(Math.clamp(eye.x, space.minX, space.maxX), Math.clamp(eye.y, space.minY, space.maxY), Math.clamp(eye.z, space.minZ, space.maxZ));
+		if (eye.distanceTo(nearest) > reach(p)) {
+			Util.actionBar(p, Component.translatable("perftweaks.tiny.too_far").withStyle(ChatFormatting.GRAY));
+			return;
+		}
+		d.lastMiniBreak = now;
+		takeBack(p, g, cell);
 	}
 
 	/** A tripping tiny player throws their item onto the cell in front of them. */
 	public static boolean dropIntoCellAhead(ServerPlayer p, Grid g, ItemStack stack) {
-		Vec3 ahead = p.position().add(Util.forward(p).scale(1.0 / g.size));
+		Vec3 ahead = p.position().add(Util.forward(p).scale(MiniBlocks.squareStep(g.size, g.table)));
 		if (!g.inside(ahead)) {
 			return false;
 		}
@@ -483,7 +742,7 @@ public final class TinyCrafting {
 		if (!g.cells[cell].isEmpty()) {
 			return false;
 		}
-		g.setCell(cell, stack.split(1));
+		place(g, cell, stack.split(1));
 		if (!stack.isEmpty()) {
 			Util.give(p, stack);
 		}
@@ -504,6 +763,7 @@ public final class TinyCrafting {
 		if (blocked(g.level, g.pos.above())) {
 			setTiny(p, false);
 			d.grid = null;
+			sendGrid(p, null);
 			g.tiny.remove(p.getUUID());
 			d.addStat("squished", 1);
 			Damage.kill(p, Damage.SQUISHED);
@@ -538,16 +798,26 @@ public final class TinyCrafting {
 			return;
 		}
 		d.crouchTicks = 0;
-		// Jump into the result to claim it.
-		if (!g.result.isEmpty() && !p.onGround()) {
+		// Jump into the result to claim it. It has to be a real jump: stepping off a flat item doesn't count.
+		int jumps = jumpCount(p);
+		if (jumps != d.lastJumpStat) {
+			d.lastJumpStat = jumps;
+			d.jumpedAt = now;
+		}
+		if (!g.result.isEmpty() && !p.onGround() && now - d.jumpedAt < 15) {
 			Vec3 c0 = g.center();
-			double radius = g.size == 3 ? 0.17 : 0.25;
+			// With a block in the middle you can't get into it, so jumping right next to it counts.
+			double radius = !g.table ? 0.25 : g.centreHeight() < 0.02 ? 0.09 : 0.13;
 			double dx = p.getX() - c0.x;
 			double dz = p.getZ() - c0.z;
 			if (dx * dx + dz * dz < radius * radius) {
 				claim(p, d, g);
 			}
 		}
+	}
+
+	private static int jumpCount(ServerPlayer p) {
+		return p.getStats().getValue(Stats.CUSTOM, Stats.JUMP);
 	}
 
 	private static void claim(ServerPlayer p, PlayerData d, Grid g) {
@@ -562,6 +832,7 @@ public final class TinyCrafting {
 				}
 			}
 		}
+		double burstY = g.resultY();
 		for (int i = 0; i < g.cells.length; i++) {
 			g.cells[i] = ItemStack.EMPTY;
 			if (g.displays[i] != null) {
@@ -570,8 +841,9 @@ public final class TinyCrafting {
 			}
 		}
 		g.updateMatch();
+		g.sync();
 		Vec3 c = g.center();
-		g.level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, c.x, g.top + 0.3, c.z, 30, 0.2, 0.2, 0.2, 0.3);
+		g.level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, c.x, burstY, c.z, 30, 0.2, 0.2, 0.2, 0.3);
 		Util.soundNear(g.level, c, SoundEvents.PLAYER_LEVELUP, 1f, 1.5f, 16);
 		d.addStat("crafts", 1);
 		if (grow(p, d, Exit.STEP_OFF)) {
@@ -602,6 +874,7 @@ public final class TinyCrafting {
 					PlayerData d = ModState.data(p);
 					d.grid = null;
 					setTiny(p, false);
+					sendGrid(p, null);
 					Util.actionBar(p, Component.translatable("perftweaks.tiny.table_broken").withStyle(ChatFormatting.RED));
 				}
 			}
@@ -610,11 +883,11 @@ public final class TinyCrafting {
 		}
 	}
 
-	/** Display items left over from a crash or restart: remove them. Their items were already dropped. */
+	/** Displays left over from a crash or restart: remove them. Their items were already dropped. */
 	public static void onEntityLoad(Entity entity, ServerLevel level) {
-		if (!spawningDisplay && entity instanceof ItemEntity && entity.entityTags().contains(DISPLAY_TAG)) {
+		if (!spawningDisplay && entity.entityTags().contains(DISPLAY_TAG)) {
 			for (Grid g : GRIDS.values()) {
-				for (ItemEntity e : g.displays) {
+				for (Entity e : g.displays) {
 					if (e == entity) {
 						return;
 					}

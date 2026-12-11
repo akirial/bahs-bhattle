@@ -10,8 +10,10 @@ import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegist
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.world.InteractionResult;
 
 public class PerfTweaksClient implements ClientModInitializer {
 	@Override
@@ -20,9 +22,17 @@ public class PerfTweaksClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(Net.Trip.TYPE, (payload, ctx) -> ClientState.onTrip(payload));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Visual.TYPE, (payload, ctx) -> ClientVisuals.accept(payload));
 		ClientPlayNetworking.registerGlobalReceiver(Net.OpenShoePicker.TYPE, (payload, ctx) -> ctx.client().gui.setScreen(new ShoePickerScreen(payload)));
+		ClientPlayNetworking.registerGlobalReceiver(Net.TinyGrid.TYPE, (payload, ctx) -> ClientGrid.accept(payload));
 
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientState.reset());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			ClientState.reset();
+			ClientGrid.reset();
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(ClientState::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(client -> ClientGrid.tick());
+		// Left-click while tiny breaks mini blocks (on the server this same event stops you digging into the table).
+		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) ->
+				level.isClientSide() ? ClientGrid.attack(player, pos, hand) : InteractionResult.PASS);
 
 		HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, PerfTweaks.id("suffocation"), LungHud::overlay);
 		HudElementRegistry.attachElementAfter(VanillaHudElements.FOOD_BAR, PerfTweaks.id("lungs"), LungHud::render);

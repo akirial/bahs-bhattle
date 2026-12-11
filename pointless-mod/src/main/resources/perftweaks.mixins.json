@@ -4,6 +4,9 @@
   "package": "dev.pointless.perftweaks.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "BlockDisplayAccessor",
+    "DisplayAccessor",
+    "ItemDisplayAccessor",
     "LivingEntityMixin",
     "PlayerMixin"
   ],

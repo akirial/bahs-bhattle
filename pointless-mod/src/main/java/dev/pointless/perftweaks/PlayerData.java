@@ -41,6 +41,9 @@ public final class PlayerData {
 	// Tiny crafting
 	public TinyCrafting.Grid grid;
 	public int crouchTicks;
+	public long lastMiniBreak = -1000;
+	public int lastJumpStat;
+	public long jumpedAt = -1000;
 	public boolean shownTinyHelp;
 
 	// Movement tracking (the server only sees positions, so speed is worked out per tick)

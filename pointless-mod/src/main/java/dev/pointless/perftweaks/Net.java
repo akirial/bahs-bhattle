@@ -1,5 +1,6 @@
 package dev.pointless.perftweaks;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -152,6 +153,59 @@ public final class Net {
 	public record PickShoe(int shoe) implements CustomPacketPayload {
 		public static final Type<PickShoe> TYPE = new Type<>(PerfTweaks.id("pick_shoe"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, PickShoe> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, PickShoe::shoe, PickShoe::new);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	/** Left-click on a tiny crafting square: break whatever was built there. */
+	public record MiniBreak(int cell) implements CustomPacketPayload {
+		public static final Type<MiniBreak> TYPE = new Type<>(PerfTweaks.id("mini_break"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, MiniBreak> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, MiniBreak::cell, MiniBreak::new);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	/**
+	 * The tiny crafting grid you are standing on, so your game knows where the mini blocks are and can bump into them.
+	 * Size 0 means you are not on one. Each cell is a {@link MiniBlocks#code} value.
+	 */
+	public record TinyGrid(BlockPos pos, int size, boolean table, double top, int[] cells) implements CustomPacketPayload {
+		public static final TinyGrid NONE = new TinyGrid(BlockPos.ZERO, 0, false, 0, new int[0]);
+		public static final Type<TinyGrid> TYPE = new Type<>(PerfTweaks.id("tiny_grid"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, TinyGrid> CODEC = CustomPacketPayload.codec(TinyGrid::write, TinyGrid::read);
+
+		private void write(RegistryFriendlyByteBuf buf) {
+			buf.writeBlockPos(pos);
+			buf.writeVarInt(size);
+			buf.writeBoolean(table);
+			buf.writeDouble(top);
+			buf.writeVarInt(cells.length);
+			for (int c : cells) {
+				buf.writeVarInt(c);
+			}
+		}
+
+		private static TinyGrid read(RegistryFriendlyByteBuf buf) {
+			BlockPos pos = buf.readBlockPos();
+			int size = buf.readVarInt();
+			boolean table = buf.readBoolean();
+			double top = buf.readDouble();
+			int n = buf.readVarInt();
+			if (n < 0 || n > 64) {
+				throw new IllegalArgumentException("Bad grid size " + n);
+			}
+			int[] cells = new int[n];
+			for (int i = 0; i < n; i++) {
+				cells[i] = buf.readVarInt();
+			}
+			return new TinyGrid(pos, size, table, top, cells);
+		}
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {

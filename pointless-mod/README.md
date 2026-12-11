@@ -9,9 +9,13 @@ A Fabric mod for Minecraft **26.4** with three pointless mechanics that stack up
    chat or settings are open (not your inventory, or you could hide in it).
 2. **Shoelaces.** Your laces come untied and drag on the ground. You trip, drop things and face-plant until you
    crouch, look down at your shoes and hold **G**. Walk into someone with untied laces and you step on them.
-3. **Tiny crafting.** Using a crafting table shrinks you onto it. Walk the 3x3 grid, right-click squares to place
-   ingredients, then jump into the result in the middle to grow back. The 2x2 grid in your inventory still works
-   normally (set `tinyCraftingInInventory` to shrink you onto the block you stand on there too).
+3. **Tiny crafting.** Using a crafting table shrinks you onto it, and you build the recipe for real. Right-click one
+   of the nine squares drawn on the table to put one item there: a block becomes a solid mini block that fits exactly
+   in that square (one plank = one mini plank block), and anything else (sticks, ingots) lies flat in it. Click the
+   side of a mini block to build next to it, the way normal building works; build in your own square and you get
+   lifted on top. Left-click a square to break it and get the item back. When the build matches a recipe the result
+   floats over the middle: jump into it to grow back with it. The 2x2 grid in your inventory still works normally
+   (set `tinyCraftingInInventory` to shrink you onto the block you stand on there too).
 
 Plus **shoes**: everyone starts in basic shoes and picks a pair from a menu. Every pair has real 3D laces:
 criss-cross up the front, a bow when tied, and two floppy strings that hang down and drag along the floor when
