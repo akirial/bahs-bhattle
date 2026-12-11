@@ -102,6 +102,10 @@ public final class Shoelaces {
 			d.shownTieHelp = true;
 			p.sendSystemMessage(Component.translatable("perftweaks.laces.help").withStyle(ChatFormatting.GRAY));
 		}
+		// "Uh oh! Your shoe's untied!" The first trip waits until it has finished.
+		if (VoiceLines.once(p, d, VoiceLines.Line.LACES)) {
+			d.tripCountdown = Math.max(d.tripCountdown, VoiceLines.graceTicks());
+		}
 		d.addStat("untied", 1);
 	}
 
@@ -146,6 +150,7 @@ public final class Shoelaces {
 		d.lastTripTick = now;
 		d.tripCountdown = nextTripTicks(rnd, Config.get());
 		d.addStat("trips", 1);
+		VoiceLines.once(p, d, VoiceLines.Line.TRIP);
 
 		if (d.shoe == ShoeType.HONKERS) {
 			Util.soundNear(p.level(), p.position(), SoundEvents.NOTE_BLOCK_DIDGERIDOO, 1.2f, 1.4f, 16);

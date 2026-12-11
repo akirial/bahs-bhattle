@@ -53,12 +53,12 @@ public final class Config {
 	/** Chance any other mob drops a random pair. */
 	public double mobShoeDropChance = 0.03;
 
-	// The run clock (/pointless start): breathing starts straight away, then these switch on by themselves.
-	/** Minutes of play after /pointless start before shoelaces switch on. */
-	public double lacesAfterMinutes = 10;
-	/** Minutes of play after /pointless start before tiny crafting switches on. */
-	public double tinyCraftingAfterMinutes = 20;
-	/** A boss bar counting down to the next mod. */
+	// The run clock (/pointless start, or autoStart). By default everything is on from the start.
+	/** Minutes of play after the start before shoelaces switch on. 0 = straight away. */
+	public double lacesAfterMinutes = 0;
+	/** Minutes of play after the start before tiny crafting switches on. 0 = straight away. */
+	public double tinyCraftingAfterMinutes = 0;
+	/** While a mod is still to come, a boss bar counts down to it. */
 	public boolean countdownBar = true;
 	/** The countdown says what is coming next. Off: it just says something is coming. */
 	public boolean countdownNamesNextMod = false;
@@ -66,7 +66,18 @@ public final class Config {
 	 * Start the run by itself the first time someone joins a new world in survival, no commands needed
 	 * (singleplayer without cheats, or handing the mod to a friend to host). Off: the host types /pointless start.
 	 */
-	public boolean autoStart = false;
+	public boolean autoStart = true;
+
+	// Voice lines
+	/**
+	 * A goofy voice line (and a title card) the first time each thing happens to each player: running out of air,
+	 * forgetting to breathe, a lace coming undone, the first trip, the first shrink. Off: title cards when each mod
+	 * switches on instead.
+	 */
+	public boolean voiceLines = true;
+	public double voiceVolume = 1.0;
+	/** Breathing waits this long while its intro plays, and so does the first trip. Raise it if you record longer lines. */
+	public double introGraceSeconds = 7;
 
 	// General
 	public boolean stageTitleCards = true;

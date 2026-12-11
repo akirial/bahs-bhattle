@@ -51,6 +51,7 @@ public class PerfTweaks implements ModInitializer {
 		PayloadTypeRegistry.clientboundPlay().register(Net.Visual.TYPE, Net.Visual.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Net.OpenShoePicker.TYPE, Net.OpenShoePicker.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Net.TinyGrid.TYPE, Net.TinyGrid.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(Net.Voice.TYPE, Net.Voice.CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(Net.Breathe.TYPE, (payload, ctx) -> Breathing.onBreathe(ctx.player()));
 		ServerPlayNetworking.registerGlobalReceiver(Net.TieKey.TYPE, (payload, ctx) -> ModState.data(ctx.player()).tieKeyHeld = payload.held());

@@ -38,26 +38,57 @@ Everyone (server and all players) needs Minecraft 26.4, Fabric Loader 0.20.1+, F
 Put `performance-tweaks-1.0.0.jar` from `build/libs/` in the `mods` folder on the server and on every player's game.
 It shows up in the mod list as "Performance Tweaks: Small client and server optimisations."
 
+## Starting a run
+
+All three mods are on from the start. The first time someone joins the world in survival, everything switches on
+by itself (`autoStart`), so nobody needs commands: it works in singleplayer without cheats too. Players in creative
+or spectator are left alone, so you can film. The commands below need an operator.
+
+## Voice lines
+
+Nobody is told what the mod does. Instead, the first time each thing happens to a player, a goofy voice tells them
+(only they hear it, at full volume wherever they are, on the Voice/Speech slider), with a big title card:
+
+| When | Line |
+| --- | --- |
+| Your lungs first run low | "Ope! Hey! Don't forget to breathe! It's E. You press E. Every few seconds. Forever." |
+| You first die from not breathing | "Wow. You forgot to breathe. ...Incredible." |
+| Your laces first come undone | "Uh oh! Your shoe's untied! Crouch, look down, and hold G! ...Before you trip." |
+| Your first trip | "Oof! That must have hurt." |
+| You first shrink onto a crafting table | (sped-up chipmunk voice) "Whoa! Why are you so tiny? Build it out of real blocks, then jump in the middle to grab it!" |
+
+While the breathing line plays your air stops draining, and the first trip waits until the laces line is done, so
+nobody dies mid-sentence. Each line only plays once per player (saved with the world).
+
+- `/pointless voice <players> <line>`: play a line right now, for a retake (`breathe`, `forgot`, `laces`, `trip`, `tiny`).
+- `/pointless resetvoice [players]`: they hear every line again the next time it happens.
+- In `config/perftweaks.json`: `voiceLines` (off = title cards when each mod switches on instead), `voiceVolume`,
+  `introGraceSeconds` (how long breathing and the first trip wait; raise it if you record longer lines).
+
+**Use your own voice.** The lines are placeholder text-to-speech. To replace them, record your own, save each as an
+OGG file (Audacity: File > Export > Export as OGG, mono is best) and put them in the jar under
+`assets/perftweaks/sounds/voice/` with the same names: `breathe.ogg`, `forgot.ogg`, `laces.ogg`, `trip.ogg`,
+`tiny.ogg`. A jar is a zip file: open it with 7-Zip (or rename it to `.zip`), drag the new files in, and give
+everyone the new jar. A resource pack with the same paths works too.
+To change the words and keep a robot voice, edit and run `tools/make_voice_lines.py` (instructions at the top of
+the file; it can use a goofy guy's voice or a cheerful lady's).
+
 ## Filming: the host's controls
 
-Nothing happens until you start it (unless `autoStart` is on). The commands need an operator. Players in creative or spectator are left alone,
-so you can film.
+### Bringing the mods in one at a time (optional)
 
-### The run clock ("beat Minecraft, but...")
+By default everything is on from the start. To bring them in one at a time instead, set `lacesAfterMinutes` and
+`tinyCraftingAfterMinutes` in `config/perftweaks.json` (for example 10 and 20). Then:
 
-- `/pointless start`: starts the run. Breathing switches on now, shoelaces after 10 minutes of play, tiny crafting
-  after 20. A boss bar counts down to "Something new in 4:12" without saying what (it turns red for the last 30
-  seconds and ticks for the last 5).
+- The run starts with breathing, and the others switch on by themselves after that many minutes of play. A boss
+  bar counts down to "Something new in 4:12" without saying what (it turns red for the last 30 seconds and ticks
+  for the last 5). `countdownBar` hides it, `countdownNamesNextMod` makes it say which mod is next.
 - The clock only counts while someone is playing in survival and nothing is paused, so it stops when everyone logs
   off between filming days. It is saved with the world.
+- `/pointless start`: start the run yourself (needed if `autoStart` is off).
 - `/pointless skip`: switch the next mod on right now (for a perfect moment). The countdown carries on from there.
 - `/pointless stopclock`: stop the timer. Stages then only change with `/pointless stage`.
 - `/pointless` on its own shows the stage, how long has been played, and when the next mod arrives.
-
-In `config/perftweaks.json`: `lacesAfterMinutes`, `tinyCraftingAfterMinutes`, `countdownBar` (show the bar),
-`countdownNamesNextMod` (the bar says which mod is next), and `autoStart`. With `autoStart` on, the run starts by
-itself the first time someone joins the world in survival, so no commands are needed (singleplayer without cheats,
-or a friend hosting).
 
 ### By hand
 

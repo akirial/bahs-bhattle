@@ -61,7 +61,7 @@ public final class StageClock {
 		everStarted = true;
 		ticks = 0;
 		Persist.markDirty();
-		PointlessCommand.setStage(server, 1);
+		PointlessCommand.setStage(server, stageAt(0));
 	}
 
 	/**

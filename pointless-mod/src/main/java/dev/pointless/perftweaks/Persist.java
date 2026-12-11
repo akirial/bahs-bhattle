@@ -73,6 +73,12 @@ public final class Persist {
 				}
 				d.shownTieHelp = o.has("tieHelp") && o.get("tieHelp").getAsBoolean();
 				d.shownTinyHelp = o.has("tinyHelp") && o.get("tinyHelp").getAsBoolean();
+				if (o.has("heard")) {
+					for (JsonElement h : o.getAsJsonArray("heard")) {
+						VoiceLines.Line line = VoiceLines.Line.byId(h.getAsString());
+						if (line != null) d.heardLines.add(line);
+					}
+				}
 			}
 		} catch (Exception ex) {
 			PerfTweaks.LOGGER.warn("Could not read {}", path, ex);
@@ -101,6 +107,9 @@ public final class Persist {
 			o.add("stats", stats);
 			o.addProperty("tieHelp", d.shownTieHelp);
 			o.addProperty("tinyHelp", d.shownTinyHelp);
+			JsonArray heard = new JsonArray();
+			d.heardLines.forEach(l -> heard.add(l.id));
+			o.add("heard", heard);
 			players.add(e.getKey().toString(), o);
 		}
 		root.add("players", players);

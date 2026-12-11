@@ -639,6 +639,7 @@ public final class TinyCrafting {
 			d.shownTinyHelp = true;
 			p.sendSystemMessage(Component.translatable("perftweaks.tiny.help").withStyle(ChatFormatting.GRAY));
 		}
+		VoiceLines.once(p, d, VoiceLines.Line.TINY);
 		d.addStat("shrinks", 1);
 	}
 

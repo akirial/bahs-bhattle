@@ -92,6 +92,18 @@ public final class Net {
 		}
 	}
 
+	/** Play one of the voice lines (see VoiceLines) to this player only. */
+	public record Voice(String line, float volume) implements CustomPacketPayload {
+		public static final Type<Voice> TYPE = new Type<>(PerfTweaks.id("voice"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, Voice> CODEC = StreamCodec.composite(
+				ByteBufCodecs.stringUtf8(32), Voice::line, ByteBufCodecs.FLOAT, Voice::volume, Voice::new);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
 	/**
 	 * What other players should SEE about a player: chest breathing, shoelaces, blue face.
 	 * Sent to everyone who can see that player (and to the player themselves).

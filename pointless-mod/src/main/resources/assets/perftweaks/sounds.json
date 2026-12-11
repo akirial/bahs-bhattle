@@ -1,0 +1,47 @@
+{
+  "voice.breathe": {
+    "sounds": [
+      {
+        "name": "perftweaks:voice/breathe",
+        "stream": true
+      }
+    ],
+    "subtitle": "perftweaks.subtitle.voice.breathe"
+  },
+  "voice.forgot": {
+    "sounds": [
+      {
+        "name": "perftweaks:voice/forgot",
+        "stream": true
+      }
+    ],
+    "subtitle": "perftweaks.subtitle.voice.forgot"
+  },
+  "voice.laces": {
+    "sounds": [
+      {
+        "name": "perftweaks:voice/laces",
+        "stream": true
+      }
+    ],
+    "subtitle": "perftweaks.subtitle.voice.laces"
+  },
+  "voice.trip": {
+    "sounds": [
+      {
+        "name": "perftweaks:voice/trip",
+        "stream": true
+      }
+    ],
+    "subtitle": "perftweaks.subtitle.voice.trip"
+  },
+  "voice.tiny": {
+    "sounds": [
+      {
+        "name": "perftweaks:voice/tiny",
+        "stream": true
+      }
+    ],
+    "subtitle": "perftweaks.subtitle.voice.tiny"
+  }
+}

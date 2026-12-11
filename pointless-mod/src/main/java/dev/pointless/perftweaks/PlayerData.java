@@ -15,6 +15,8 @@ public final class PlayerData {
 	public boolean pickedShoe;
 	public final EnumSet<ShoeType> unlocked = EnumSet.noneOf(ShoeType.class);
 	public final Map<String, Integer> stats = new LinkedHashMap<>();
+	/** Voice lines this player has already heard (each one only plays the first time). */
+	public final EnumSet<VoiceLines.Line> heardLines = EnumSet.noneOf(VoiceLines.Line.class);
 
 	// Breathe
 	public float lung = 1f;
@@ -27,6 +29,8 @@ public final class PlayerData {
 	public long lastBreathTick = -1000;
 	public boolean panicking;
 	public boolean slowedBySuffocation;
+	/** Breathing waits until this tick while the "don't forget to breathe" line plays. */
+	public long breathGraceUntil = -1;
 
 	// Shoelaces
 	public boolean untied;
@@ -79,6 +83,7 @@ public final class PlayerData {
 		inhaledWater = false;
 		panicking = false;
 		slowedBySuffocation = false;
+		breathGraceUntil = -1;
 		untied = false;
 		tieTicks = 0;
 		crouchTicks = 0;

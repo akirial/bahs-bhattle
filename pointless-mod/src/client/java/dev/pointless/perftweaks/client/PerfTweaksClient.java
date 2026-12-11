@@ -23,13 +23,16 @@ public class PerfTweaksClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(Net.Visual.TYPE, (payload, ctx) -> ClientVisuals.accept(payload));
 		ClientPlayNetworking.registerGlobalReceiver(Net.OpenShoePicker.TYPE, (payload, ctx) -> ctx.client().gui.setScreen(new ShoePickerScreen(payload)));
 		ClientPlayNetworking.registerGlobalReceiver(Net.TinyGrid.TYPE, (payload, ctx) -> ClientGrid.accept(payload));
+		ClientPlayNetworking.registerGlobalReceiver(Net.Voice.TYPE, (payload, ctx) -> ClientVoice.accept(payload));
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			ClientState.reset();
 			ClientGrid.reset();
+			ClientVoice.reset();
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(ClientState::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ClientGrid.tick());
+		ClientTickEvents.END_CLIENT_TICK.register(client -> ClientVoice.tick());
 		// Left-click while tiny breaks mini blocks (on the server this same event stops you digging into the table).
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) ->
 				level.isClientSide() ? ClientGrid.attack(player, pos, hand) : InteractionResult.PASS);

@@ -14,6 +14,8 @@ import net.minecraft.resources.Identifier;
 public final class Breathing {
 	public static final Identifier FAINT_SPEED = PerfTweaks.id("faint_speed");
 	public static final Identifier FAINT_JUMP = PerfTweaks.id("faint_jump");
+	/** How empty your lungs get before the "don't forget to breathe" line plays. */
+	private static final float BREATHE_LINE_AT = 0.4f;
 
 	private Breathing() {
 	}
@@ -67,6 +69,15 @@ public final class Breathing {
 		}
 		seconds *= d.shoe.breathMultiplier();
 
+		// The first time your lungs run low, a voice tells you about E. Your air waits until it has finished.
+		if (now < d.breathGraceUntil) {
+			return;
+		}
+		if (d.lung <= BREATHE_LINE_AT && VoiceLines.once(p, d, VoiceLines.Line.BREATHE)) {
+			d.breathGraceUntil = now + VoiceLines.graceTicks();
+			return;
+		}
+
 		if (d.lung > 0) {
 			d.lung = (float) Math.max(0, d.lung - 1.0 / (seconds * 20.0));
 			if (d.lung <= 0) {
@@ -89,6 +100,7 @@ public final class Breathing {
 		}
 		if (d.suffocationTicks >= passOut) {
 			d.addStat("forgot", 1);
+			VoiceLines.once(p, d, VoiceLines.Line.FORGOT);
 			Damage.kill(p, Damage.FORGOT_TO_BREATHE);
 		}
 	}

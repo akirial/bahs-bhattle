@@ -138,5 +138,15 @@
   "item.perftweaks.honkers.trait": "Giant clown shoes. HONK. Laces come undone 3x as often.",
   "item.perftweaks.geordans": "Air Geordan 1s",
   "item.perftweaks.geordans.trait": "The grails. Jump 20% higher.",
-  "perftweaks.command.dressmob": "Put %s on %s mob(s)"
+  "perftweaks.command.dressmob": "Put %s on %s mob(s)",
+  "perftweaks.voice.breathe.subtitle": "Don't forget to breathe! Press E",
+  "perftweaks.voice.laces.subtitle": "Crouch, look down and hold G to tie it",
+  "perftweaks.voice.tiny.subtitle": "Build it with blocks, jump in the middle",
+  "perftweaks.subtitle.voice.breathe": "Voice: Ope! Don't forget to breathe!",
+  "perftweaks.subtitle.voice.forgot": "Voice: You forgot to breathe. Incredible.",
+  "perftweaks.subtitle.voice.laces": "Voice: Uh oh! Your shoe's untied!",
+  "perftweaks.subtitle.voice.trip": "Voice: Oof! That must have hurt.",
+  "perftweaks.subtitle.voice.tiny": "Voice: Whoa! Why are you so tiny?",
+  "perftweaks.cmd.started_all": "Run started! Everything is on. Good luck.",
+  "perftweaks.cmd.voice_reset": "%s player(s) will hear the voice lines again"
 }

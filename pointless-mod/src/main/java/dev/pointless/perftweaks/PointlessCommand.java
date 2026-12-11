@@ -33,9 +33,11 @@ public final class PointlessCommand {
 						.executes(ctx -> {
 							StageClock.start(ctx.getSource().getServer());
 							Config c = Config.get();
-							ctx.getSource().sendSuccess(() -> Component.translatable("perftweaks.cmd.started",
-									fmtMinutes(c.lacesAfterMinutes), fmtMinutes(Math.max(c.lacesAfterMinutes, c.tinyCraftingAfterMinutes)))
-									.withStyle(ChatFormatting.AQUA), true);
+							Component msg = StageClock.startOf(StageClock.LAST_STAGE) == 0
+									? Component.translatable("perftweaks.cmd.started_all")
+									: Component.translatable("perftweaks.cmd.started",
+											fmtMinutes(c.lacesAfterMinutes), fmtMinutes(Math.max(c.lacesAfterMinutes, c.tinyCraftingAfterMinutes)));
+							ctx.getSource().sendSuccess(() -> msg.copy().withStyle(ChatFormatting.AQUA), true);
 							return 1;
 						}))
 				.then(Commands.literal("skip")
@@ -83,7 +85,35 @@ public final class PointlessCommand {
 				.then(Commands.literal("untie")
 						.executes(ctx -> untie(ctx, java.util.List.of(ctx.getSource().getPlayerOrException())))
 						.then(Commands.argument("targets", EntityArgument.players())
-								.executes(ctx -> untie(ctx, EntityArgument.getPlayers(ctx, "targets"))))));
+								.executes(ctx -> untie(ctx, EntityArgument.getPlayers(ctx, "targets")))))
+				.then(Commands.literal("voice").then(voiceArgs()))
+				.then(Commands.literal("resetvoice")
+						.executes(ctx -> resetVoice(ctx, java.util.List.of(ctx.getSource().getPlayerOrException())))
+						.then(Commands.argument("targets", EntityArgument.players())
+								.executes(ctx -> resetVoice(ctx, EntityArgument.getPlayers(ctx, "targets"))))));
+	}
+
+	/** /pointless voice <players> <line>: play a voice line right now (for a retake). */
+	private static RequiredArgumentBuilder<CommandSourceStack, ?> voiceArgs() {
+		RequiredArgumentBuilder<CommandSourceStack, ?> targets = Commands.argument("targets", EntityArgument.players());
+		for (VoiceLines.Line line : VoiceLines.Line.values()) {
+			targets.then(Commands.literal(line.id).executes(ctx -> {
+				Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "targets");
+				players.forEach(p -> VoiceLines.play(p, line));
+				return players.size();
+			}));
+		}
+		return targets;
+	}
+
+	/** /pointless resetvoice [players]: they hear every voice line again the next time it happens. */
+	private static int resetVoice(CommandContext<CommandSourceStack> ctx, Collection<ServerPlayer> targets) {
+		for (ServerPlayer p : targets) {
+			ModState.data(p).heardLines.clear();
+		}
+		Persist.markDirty();
+		ctx.getSource().sendSuccess(() -> Component.translatable("perftweaks.cmd.voice_reset", targets.size()), false);
+		return targets.size();
 	}
 
 	private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> stageArgs() {
@@ -135,7 +165,7 @@ public final class PointlessCommand {
 				}
 			}
 			PerfTweaks.sendState(p);
-			if (stage > old && Config.get().stageTitleCards && !ModState.exempt(p)) {
+			if (stage > old && Config.get().stageTitleCards && !Config.get().voiceLines && !ModState.exempt(p)) {
 				Util.title(p, Component.translatable("perftweaks.stage." + stage + ".title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
 						Component.translatable("perftweaks.stage." + stage + ".subtitle").withStyle(ChatFormatting.YELLOW), 10, 70, 20);
 				Util.soundTo(p, SoundEvents.RAID_HORN, 0.6f, 1.2f);
